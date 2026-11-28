@@ -472,7 +472,9 @@ export function App() {
               />
             )}
 
-            {activeTab === 'speed' && (
+            {/* Экран не размонтируем: замер продолжается при переключении вкладок,
+                а по завершении всплывает тост с результатом (см. SpeedTestView). */}
+            <div className={activeTab === 'speed' ? '' : 'hidden'}>
               <SpeedTestView
                 connection={connection}
                 profiles={vpnProfiles}
@@ -481,7 +483,7 @@ export function App() {
                 showToast={showToast}
                 onServiceMeasured={(result) => void handleServiceMeasured(result)}
               />
-            )}
+            </div>
 
             {activeTab === 'incidents' && (
               <IncidentsView

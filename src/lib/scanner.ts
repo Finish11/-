@@ -239,9 +239,15 @@ export async function runMultiSiteScan(
   const enabledSites = sites.filter((s) => Boolean(s.enabled));
   const total = enabledSites.length;
   const results: ScanSiteResult[] = new Array(total);
+  // Раньше готовые результаты каждый раз собирались через results.filter(Boolean):
+  // на каждом из 75 сайтов это создавало новый массив и лишний GC, из-за чего
+  // скан «подтормаживал». Держим отдельный список готовых.
+  const completedResults: ScanSiteResult[] = [];
   let cursor = 0;
   let completed = 0;
-  const concurrency = simMode === 'live' ? 12 : 8;
+  // 12 параллельных проб через нативный мост перегружали WebView: каждая проба —
+  // это переход JS↔Java. 7 держат сеть занятой, но не забивают мост.
+  const concurrency = simMode === 'live' ? 7 : 6;
 
   async function worker() {
     while (cursor < total) {
@@ -250,8 +256,10 @@ export async function runMultiSiteScan(
       const site = enabledSites[index];
       const res = await probeSingleSite(site, simMode);
       results[index] = res;
+      completedResults.push(res);
       completed++;
-      onProgress(completed, total, res, results.filter(Boolean));
+      // slice() — копия ссылок, а не объектов: дешевле filter(Boolean) на каждом шаге.
+      onProgress(completed, total, res, completedResults.slice());
     }
   }
 

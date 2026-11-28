@@ -6,6 +6,8 @@ node_modules/
 dist/
 demo-dist/
 demo-standalone.html
+sim-dist/
+simulator.html
 *.tsbuildinfo
 
 # база данных (рабочая, не снимок)

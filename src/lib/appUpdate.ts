@@ -32,16 +32,22 @@ interface ApkUpdaterPlugin {
   install(options: { downloadId: string }): Promise<ApkInstallResult>;
   getPermissionState(): Promise<{ canInstall: boolean; androidSdk: number }>;
   /**
-   * Запрос разрешения на установку пакетов: на Android 8+ открывает
-   * ACTION_MANAGE_UNKNOWN_APP_SOURCES — разрешающую систему, после которой
-   * установка может запуститься сразу, без ручного похода в настройки.
-   * Также запрашивает разрешение на уведомления для прогресса загрузки.
+   * Открывает системную страницу «разрешить установку из этого источника»
+   * для нашего пакета. `opened = false` означает, что ни один вариант
+   * страницы не открылся — тогда показываем ручную инструкцию, а не крутим
+   * «ничего не происходит».
    */
-  requestInstallPermission(): Promise<{ canInstall: boolean }>;
+  requestInstallPermission(): Promise<{ canInstall: boolean; opened: boolean; androidSdk: number }>;
+  /** Проверяет, что скачанный APK реально лежит на диске и доступен. */
+  checkDownloaded(options: { downloadId: string }): Promise<{
+    exists: boolean;
+    size: number;
+    fileName: string;
+    canInstall: boolean;
+    androidSdk: number;
+  }>;
   openInstallSettings(): Promise<void>;
 }
-
-export const ApkUpdater = ApkPlugin as unknown as ApkUpdaterPlugin;
 
 /* ------------------------------------------------------------------ */
 /*  Проверка обновлений через GitHub Releases                          */
@@ -49,6 +55,42 @@ export const ApkUpdater = ApkPlugin as unknown as ApkUpdaterPlugin;
 
 const RELEASE_API = 'https://api.github.com/repos/Finish11/-/releases/tags/android-latest';
 const RELEASE_PAGE = 'https://github.com/Finish11/-/releases/tag/android-latest';
+
+/**
+ * Мост эмулятора (simulator.html). В браузерном стенде подменяет нативные
+ * вызовы, чтобы весь поток обновления — скачивание, прогресс, разрешение,
+ * установщик — можно было пройти без телефона.
+ */
+type SimRelease = {
+  body?: string;
+  html_url?: string;
+  assets?: Array<{ name: string; browser_download_url: string; size: number }>;
+};
+type SimBridge = Partial<{
+  download(options: { url: string; fileName?: string }): Promise<ApkDownloadStart>;
+  status(options: { downloadId: string }): Promise<ApkDownloadStatus>;
+  install(options: { downloadId: string }): Promise<ApkInstallResult>;
+  getPermissionState(): Promise<{ canInstall: boolean; androidSdk: number }>;
+  requestInstallPermission(): Promise<{ canInstall: boolean; opened: boolean; androidSdk: number }>;
+  checkDownloaded(options: { downloadId: string }): Promise<{
+    exists: boolean;
+    size: number;
+    fileName: string;
+    canInstall: boolean;
+    androidSdk: number;
+  }>;
+  getRelease(): Promise<SimRelease | null>;
+}>;
+
+const simBridge: SimBridge | null =
+  typeof window !== 'undefined'
+    ? ((window as unknown as { __PULSENET_SIM_BRIDGE__?: SimBridge }).__PULSENET_SIM_BRIDGE__ || null)
+    : null;
+
+/** В стенде эмулятора — подменённый мост, в APK — настоящий Java-плагин. */
+export const ApkUpdater = simBridge && simBridge.download
+  ? (simBridge as ApkUpdaterPlugin)
+  : (ApkPlugin as unknown as ApkUpdaterPlugin);
 
 export interface UpdateInfo {
   /** Версия из релиза, напр. 1.2.0 */
@@ -65,7 +107,7 @@ export interface UpdateInfo {
   pageUrl: string;
 }
 
-export const isUpdateSupported = (): boolean => isNativeApp();
+export const isUpdateSupported = (): boolean => Boolean(simBridge) || isNativeApp();
 
 function compareVersions(a: string, b: string): number {
   const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
@@ -156,7 +198,7 @@ export interface UpdateCheckResult {
  * обновления» — сообщение было недостижимым. Теперь причина возвращается явно.
  */
 export async function checkForUpdateResult(): Promise<UpdateCheckResult> {
-  if (!isNativeApp()) {
+  if (!isUpdateSupported()) {
     return { update: null, reason: 'not-native', message: 'Проверка обновлений работает в приложении для Android' };
   }
 
@@ -165,6 +207,10 @@ export async function checkForUpdateResult(): Promise<UpdateCheckResult> {
     html_url?: string;
     assets?: Array<{ name: string; browser_download_url: string; size: number }>;
   };
+  if (simBridge?.getRelease) {
+    // Стенд эмулятора: релиз подставляется локально, без сети.
+    release = (await simBridge.getRelease()) || {};
+  } else {
   try {
     const res = await fetch(RELEASE_API, {
       headers: { Accept: 'application/vnd.github+json' },
@@ -191,6 +237,7 @@ export async function checkForUpdateResult(): Promise<UpdateCheckResult> {
       reason: 'network',
       message: `Не удалось связаться с GitHub: ${error instanceof Error ? error.message : String(error)}. Это сеть, а не установленная версия.`,
     };
+  }
   }
 
   const [currentVersion, currentBuildNumber] = await Promise.all([getCurrentVersion(), getCurrentBuildNumber()]);

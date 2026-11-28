@@ -1,7 +1,7 @@
 {
   "name": "pulsenet",
   "private": true,
-  "version": "1.11.19",
+  "version": "1.11.20",
   "type": "module",
   "scripts": {
     "dev": "tsx server/index.ts",
@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:core": "tsx --test tests/core.test.ts",
     "db:seed": "tsx scripts/seed-db.ts",
-    "build:demo": "VITE_DEMO=1 vite build --config vite.demo.config.ts && cp demo-dist/demo.html demo-standalone.html",
+    "build:demo": "cross-env VITE_DEMO=1 vite build --config vite.demo.config.ts && node scripts/copy-file.mjs demo-dist/demo.html demo-standalone.html",
+    "build:sim": "cross-env VITE_DEMO=1 vite build --config vite.sim.config.ts && node scripts/copy-file.mjs sim-dist/sim.html simulator.html",
     "android:assets": "node scripts/android-assets.mjs",
     "android:sync": "npm run build:demo && npm run android:assets && cap sync android",
     "android:add": "cap add android",
@@ -68,6 +69,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.4.20",
+    "cross-env": "^10.1.0",
     "esbuild": "0.25.12",
     "miniflare": "4.20260730.0",
     "postcss": "^8.4.49",

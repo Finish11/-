@@ -55,6 +55,12 @@ public class ApkUpdaterPlugin extends Plugin {
     private boolean networkCallbackRegistered;
     private String lastNetworkSignature = "";
     private long networkSequence;
+    /**
+     * Имя файла, под которым шла последняя загрузка. Нужно, чтобы установка
+     * искала ровно этот APK, а не угадывала имя (раньше фолбэк был жёстко
+     * «pulsenet-update.apk» и не находил реальный файл).
+     */
+    private String lastFileName = "pulsenet-update.apk";
 
     /**
      * Свой слушатель вместо перезапроса активной сети из Capacitor Network.
@@ -191,13 +197,31 @@ public class ApkUpdaterPlugin extends Plugin {
         }
 
         try {
+            // Файл с тем же именем DownloadManager не перезаписывает, а
+            // сохраняет как «name-1.apk»; тогда установка не находит APK
+            // по ожидаемому пути. Удаляем прошлую копию заранее.
+            File target = new File(
+                    getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                    fileName
+            );
+            if (target.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                target.delete();
+            }
+            lastFileName = fileName;
+
             DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
             request.setTitle("ПульсСети");
             request.setDescription("Загрузка обновления");
             request.setMimeType("application/vnd.android.package-archive");
+            // Прогресс показываем внутри приложения, а не в шторке: раньше
+            // пользователь видел только «Загрузка завершена» в уведомлениях,
+            // а карточка обновления молчала.
             request.setNotificationVisibility(
-                DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                DownloadManager.Request.VISIBILITY_HIDDEN
             );
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(true);
             request.setDestinationInExternalFilesDir(
                 getContext(),
                 Environment.DIRECTORY_DOWNLOADS,
@@ -281,34 +305,55 @@ public class ApkUpdaterPlugin extends Plugin {
     }
 
     /**
-     * Запрос всех разрешений, нужных обновлению: уведомлений (на Android 13+
-     * — чтобы показывать прогресс загрузки APK) и установки пакетов.
-     * Разрешение на установку запрашивается системной страницой
-     * ACTION_MANAGE_UNKNOWN_APP_SOURCES: пользователь включает переключатель
-     * «разрешить из этого источника», и после возврата в приложение
-     * canRequestPackageInstalls() вернёт true — установка может запуститься
-     * сразу, без ручного похода в настройки.
+     * Открывает системную страницу «Установка неизвестных приложений» для
+     * ПульсСети.
+     *
+     * Раньше в этом же вызове сразу запрашивалось ещё и разрешение на
+     * уведомления (ActivityCompat.requestPermissions). Два системных окна
+     * подряд перебивали друг друга: страница настроек открывалась и мгновенно
+     * возвращала пользователя назад — «экран мигает, ничего не происходит».
+     * Уведомления больше не нужны: прогресс загрузки показывается внутри
+     * приложения, а не в шторке.
      */
     @PluginMethod
     public void requestInstallPermission(PluginCall call) {
+        JSObject ret = new JSObject();
         try {
-            // 1) Уведомления: иначе DownloadManager не покажет прогресс загрузки.
-            requestNotificationPermission();
-            // 2) Установка пакетов: разрешающая система (страница источников).
+            boolean opened = false;
             if (!canRequestPackageInstalls() && Build.VERSION.SDK_INT >= 26) {
-                Intent intent = new Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + getContext().getPackageName())
-                );
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(intent);
+                opened = openUnknownSourcesSettings();
             }
-            JSObject ret = new JSObject();
             ret.put("canInstall", canRequestPackageInstalls());
+            ret.put("opened", opened);
+            ret.put("androidSdk", Build.VERSION.SDK_INT);
             call.resolve(ret);
         } catch (Exception error) {
             call.reject("Не удалось запросить разрешение на установку", error);
         }
+    }
+
+    /**
+     * Открывает настройку «разрешить установку из этого источника».
+     * Сначала адресно для нашего пакета, затем общая страница приложения —
+     * на части прошивок адресный вариант не находится.
+     */
+    private boolean openUnknownSourcesSettings() {
+        String pkg = getContext().getPackageName();
+        Intent[] attempts = new Intent[] {
+            new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + pkg)),
+            new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
+            new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),
+        };
+        for (Intent intent : attempts) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                getContext().startActivity(intent);
+                return true;
+            } catch (Exception ignored) {
+                // Пробуем следующий вариант.
+            }
+        }
+        return false;
     }
 
     private void requestNotificationPermission() {
@@ -351,43 +396,83 @@ public class ApkUpdaterPlugin extends Plugin {
     }
 
     /**
-     * Путь скачанного APK. DownloadManager может отдать file:// (старые версии)
-     * или content:// (MediaStore); оба случая сводим к реальному файлу на диске.
+     * Путь скачанного APK. DownloadManager может отдать file:// (старые версии),
+     * content:// (MediaStore) или абсолютный путь в COLUMN_LOCAL_FILENAME;
+     * любой из вариантов сводим к реальному файлу на диске.
      */
     private File resolveDownloadedFile(long id) {
-        // Сначала спрашиваем DownloadManager, куда именно скачался файл:
-        // COLUMN_LOCAL_FILENAME даёт имя, если URI не пригоден для прямого доступа.
-        String localName = null;
+        File dir = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+
+        // 1) Абсолютный путь: DownloadManager отдаёт его на большинстве прошивок.
         try (Cursor cursor = downloadManager().query(
                 new DownloadManager.Query().setFilterById(id))) {
             if (cursor != null && cursor.moveToFirst()) {
-                localName = cursor.getString(
-                        cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_FILENAME));
-            }
-        } catch (Exception ignored) {
-        }
-
-        try {
-            Uri uri = downloadManager().getUriForDownloadedFile(id);
-            if (uri != null && uri.getScheme() != null && !uri.getScheme().isEmpty()) {
-                // file:// — путь прямо к файлу. content:// — реальный путь нужен
-                // через COLUMN_LOCAL_FILENAME, а не через getPath() на content-URI.
-                if ("file".equals(uri.getScheme())) {
-                    String path = uri.getPath();
-                    if (path != null && !path.isEmpty()) return new File(path);
+                int index = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
+                if (index >= 0) {
+                    String localUri = cursor.getString(index);
+                    if (localUri != null && localUri.startsWith("file://")) {
+                        File fromUri = new File(Uri.parse(localUri).getPath());
+                        if (fromUri.exists() && fromUri.length() > 0) return fromUri;
+                    }
+                }
+                int nameIndex = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_FILENAME);
+                if (nameIndex >= 0) {
+                    String localName = cursor.getString(nameIndex);
+                    if (localName != null && !localName.isEmpty()) {
+                        // Абсолютный путь нельзя склеивать с каталогом: new File(dir, "/abs")
+                        // даёт мусор.
+                        File direct = new File(localName);
+                        if (direct.isAbsolute() && direct.exists() && direct.length() > 0) return direct;
+                        File joined = new File(dir, localName);
+                        if (joined.exists() && joined.length() > 0) return joined;
+                    }
                 }
             }
         } catch (Exception ignored) {
         }
 
-        if (localName != null && !localName.isEmpty()) {
-            File guessed = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-                    localName);
-            if (guessed.exists() && guessed.length() > 0) return guessed;
+        // 2) content:// из getUriForDownloadedFile — сам файл берём по имени.
+        try {
+            Uri uri = downloadManager().getUriForDownloadedFile(id);
+            if (uri != null && "file".equals(uri.getScheme())) {
+                String path = uri.getPath();
+                if (path != null && !path.isEmpty()) {
+                    File direct = new File(path);
+                    if (direct.exists() && direct.length() > 0) return direct;
+                }
+            }
+        } catch (Exception ignored) {
         }
-        // Заглушка по умолчанию: скачивание шло под этим именем (см. download()).
-        return new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-                "pulsenet-update.apk");
+
+        // 3) Ровно то имя, под которым запускали загрузку (см. download()).
+        if (dir != null) {
+            File named = new File(dir, lastFileName);
+            if (named.exists() && named.length() > 0) return named;
+            File previous = new File(dir, "pulsenet-update.apk");
+            if (previous.exists() && previous.length() > 0) return previous;
+        }
+        return dir == null ? null : new File(dir, lastFileName);
+    }
+
+    /** Готов ли скачанный APK: путь, размер и возможность установки. */
+    @PluginMethod
+    public void checkDownloaded(PluginCall call) {
+        Long id = readDownloadId(call);
+        JSObject ret = new JSObject();
+        if (id != null) {
+            File file = resolveDownloadedFile(id);
+            boolean exists = file != null && file.exists() && file.length() > 0;
+            ret.put("exists", exists);
+            ret.put("size", exists ? file.length() : 0);
+            ret.put("fileName", exists ? file.getName() : lastFileName);
+        } else {
+            ret.put("exists", false);
+            ret.put("size", 0);
+            ret.put("fileName", lastFileName);
+        }
+        ret.put("canInstall", canRequestPackageInstalls());
+        ret.put("androidSdk", Build.VERSION.SDK_INT);
+        call.resolve(ret);
     }
 
     @PluginMethod

@@ -896,3 +896,131 @@ main, section, article, header {
   content-visibility: auto;
   contain-intrinsic-size: auto 92px;
 }
+
+/* ============================================================================
+   СКИНЫ ОФОРМЛЕНИЯ
+   ----------------------------------------------------------------------------
+   Скин меняет только токены поверхностей/границ/теней, акцент остаётся
+   отдельной настройкой: 4 скина × 5 акцентов сочетаются свободно.
+   ========================================================================== */
+
+/* cyber — базовый скин: значения берутся из :root без переопределений. */
+
+/* glass — стекло и неон: полупрозрачные поверхности, яркая кромка,
+   глубокие тени, заметная верхняя подсветка «фрост». */
+html:not(.light)[data-skin='glass'] {
+  --bg: #060a12;
+  --bg-elevated: #0a111d;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-solid: #101a2a;
+  --surface-2: rgba(255, 255, 255, 0.035);
+  --line: rgba(255, 255, 255, 0.14);
+  --line-strong: rgba(255, 255, 255, 0.24);
+  --inset-hi: rgba(255, 255, 255, 0.1);
+  --inset-hi-strong: rgba(255, 255, 255, 0.16);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 14px 30px -14px rgba(0, 0, 0, 0.75);
+  --shadow-3: 0 30px 70px -30px rgba(0, 0, 0, 0.9);
+}
+html.light[data-skin='glass'] {
+  --bg: #eef2f9;
+  --bg-elevated: #ffffff;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-2: rgba(15, 23, 42, 0.04);
+  --line: rgba(15, 23, 42, 0.12);
+  --line-strong: rgba(15, 23, 42, 0.2);
+  --inset-hi: rgba(255, 255, 255, 0.9);
+  --inset-hi-strong: rgba(255, 255, 255, 1);
+}
+
+/* linear — строгий минимализм: почти чёрный фон, плоские поверхности,
+   тонкие линии, тени почти отсутствуют. */
+html:not(.light)[data-skin='linear'] {
+  --bg: #08090b;
+  --bg-elevated: #0c0d10;
+  --surface: #101114;
+  --surface-solid: #101114;
+  --surface-2: #15161a;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --inset-hi: transparent;
+  --inset-hi-strong: transparent;
+  --shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-3: 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+html.light[data-skin='linear'] {
+  --bg: #f7f7f8;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f2f2f4;
+  --line: rgba(0, 0, 0, 0.09);
+  --line-strong: rgba(0, 0, 0, 0.18);
+  --inset-hi: transparent;
+  --inset-hi-strong: transparent;
+  --shadow-1: 0 0 0 1px rgba(0, 0, 0, 0.04);
+  --shadow-2: 0 1px 0 rgba(0, 0, 0, 0.04);
+  --shadow-3: 0 2px 6px -4px rgba(0, 0, 0, 0.18);
+}
+
+/* aurora — яркие градиентные акценты: фиолетовый подтон поверхностей,
+   цветная кромка, свечение вокруг акцентных элементов. */
+html:not(.light)[data-skin='aurora'] {
+  --bg: #0b0716;
+  --bg-elevated: #140c26;
+  --surface: rgba(38, 26, 66, 0.74);
+  --surface-solid: #1b1130;
+  --surface-2: rgba(26, 17, 46, 0.62);
+  --line: rgba(186, 150, 255, 0.18);
+  --line-strong: rgba(186, 150, 255, 0.3);
+  --inset-hi: rgba(255, 255, 255, 0.07);
+  --inset-hi-strong: rgba(255, 255, 255, 0.12);
+  --shadow-2: 0 14px 34px -16px rgba(88, 40, 180, 0.55);
+  --shadow-3: 0 30px 72px -30px rgba(88, 40, 180, 0.7);
+}
+html.light[data-skin='aurora'] {
+  --bg: #f6f3ff;
+  --bg-elevated: #ffffff;
+  --surface: rgba(255, 255, 255, 0.82);
+  --surface-2: rgba(96, 60, 180, 0.06);
+  --line: rgba(96, 60, 180, 0.14);
+  --line-strong: rgba(96, 60, 180, 0.26);
+}
+
+/* ============================================================================
+   АНИМАЦИИ (все уважают «спокойные анимации» и prefers-reduced-motion)
+   ========================================================================== */
+@keyframes pn-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes pn-shimmer {
+  0% { background-position: -140% 0; }
+  100% { background-position: 240% 0; }
+}
+@keyframes pn-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--accent) / 0); }
+  50% { box-shadow: 0 0 22px 2px rgb(var(--accent) / 0.28); }
+}
+@keyframes pn-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.anim-float { animation: pn-float 6s ease-in-out infinite; }
+.anim-glow { animation: pn-glow 3.2s ease-in-out infinite; }
+.anim-rise { animation: pn-rise 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-shimmer {
+  background-size: 220% 100%;
+  animation: pn-shimmer 2.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-float, .anim-glow, .anim-rise, .anim-shimmer { animation: none !important; }
+}
+html.calm-motion .anim-float,
+html.calm-motion .anim-glow,
+html.calm-motion .anim-rise,
+html.calm-motion .anim-shimmer {
+  animation: none !important;
+}

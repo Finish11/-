@@ -20,9 +20,11 @@ import {
   CITIES,
   ACCENTS,
   OPERATORS,
+  SKINS,
   useSettings,
   type AccentTheme,
   type NetworkType,
+  type SkinId,
   type ThemeMode,
 } from '../lib/appSettings';
 import {
@@ -174,6 +176,35 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
               { value: 'system', label: 'Системная', icon: <MonitorSmartphone className="w-3.5 h-3.5" /> },
             ]}
           />
+
+          <Row>
+            <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-dim mb-2.5">
+              <Sparkles className="w-3.5 h-3.5" /> Скин поверхностей
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {SKINS.map((skin) => {
+                const active = settings.skin === skin.id;
+                return (
+                  <button
+                    key={skin.id}
+                    type="button"
+                    onClick={() => update({ skin: skin.id as SkinId })}
+                    className="text-left px-2.5 py-2 rounded-xl border tap transition-colors"
+                    style={{
+                      borderColor: active ? 'rgb(var(--accent) / 0.55)' : 'var(--line)',
+                      background: active ? 'var(--accent-soft)' : 'transparent',
+                    }}
+                  >
+                    <div className="text-[11.5px] font-bold flex items-center gap-1">
+                      {skin.name}
+                      {active && <Check className="w-3 h-3" style={{ color: 'rgb(var(--accent))' }} />}
+                    </div>
+                    <div className="text-[10px] text-muted leading-tight mt-0.5">{skin.hint}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </Row>
 
           <Row>
             <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-dim mb-2.5">

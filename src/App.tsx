@@ -4,7 +4,7 @@ import { Radar, Loader2 } from 'lucide-react';
 import { Network } from '@capacitor/network';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { isNativeApp, onNativeNetworkChanged } from './lib/nativeBridge';
-import { applyTheme, resolveTheme, useSettings } from './lib/appSettings';
+import { applySkin, applyTheme, resolveTheme, useSettings } from './lib/appSettings';
 import {
   apiFetch,
   hasExplicitLogout,
@@ -254,7 +254,8 @@ export function App() {
   // darkMode всегда соответствовал реальному применённому цвету.
   useEffect(() => {
     applyTheme(appSettings.theme);
-  }, [appSettings.theme]);
+    applySkin(appSettings.skin);
+  }, [appSettings.theme, appSettings.skin]);
 
   const handleAuthenticated = (payload: AuthBootstrapPayload) => {
     applyBootstrap(payload);

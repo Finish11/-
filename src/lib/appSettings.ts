@@ -27,6 +27,8 @@ export interface AppSettings {
   accent: AccentTheme;
   /** Тема: dark / light / system */
   theme: ThemeMode;
+  /** Скин поверхностей: cyber / glass / linear / aurora */
+  skin: SkinId;
   /** Меньше анимации — для слабых устройств и для тех, кого укачивает */
   calmMotion: boolean;
   /** Насколько глубоко и долго проверять сайты. */
@@ -53,6 +55,24 @@ export const ACCENTS: Array<{ id: AccentTheme; name: string; swatch: string }> =
 export function applyAccent(accent: AccentTheme): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.accent = accent;
+}
+
+/**
+ * Скин оформления: меняет поверхности, границы и тени, не трогая акцент.
+ * Поэтому 4 скина и 5 акцентов сочетаются свободно (20 вариантов).
+ */
+export type SkinId = 'cyber' | 'glass' | 'linear' | 'aurora';
+
+export const SKINS: Array<{ id: SkinId; name: string; hint: string }> = [
+  { id: 'cyber', name: 'Кибер', hint: 'тёплый графит, мягкие тени' },
+  { id: 'glass', name: 'Стекло', hint: 'прозрачные панели, неоновая кромка' },
+  { id: 'linear', name: 'Минимал', hint: 'плоско, тонкие линии, без теней' },
+  { id: 'aurora', name: 'Аврора', hint: 'фиолетовый подтон, цветное свечение' },
+];
+
+export function applySkin(skin: SkinId): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.skin = skin;
 }
 
 /** Тёмная или светлая тема — с учётом системной настройки. */
@@ -121,6 +141,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   probeMode: 'auto',
   accent: 'sky',
   theme: 'dark',
+  skin: 'cyber',
   calmMotion: false,
   scanSpeed: 'fast',
   speedUnit: 'mbps',
@@ -155,6 +176,7 @@ export function sanitizeSettings(raw: unknown): AppSettings {
     probeMode: parsed.probeMode === 'real' ? 'real' : 'auto',
     accent: pick(parsed.accent, ACCENTS.map((a) => a.id), DEFAULT_SETTINGS.accent),
     theme: pick(parsed.theme, THEMES, DEFAULT_SETTINGS.theme),
+    skin: pick(parsed.skin, SKINS.map((s) => s.id), DEFAULT_SETTINGS.skin),
     calmMotion: Boolean(parsed.calmMotion),
     scanSpeed: pick(parsed.scanSpeed, SCAN_SPEEDS, DEFAULT_SETTINGS.scanSpeed),
     speedUnit: pick(parsed.speedUnit, SPEED_UNITS, DEFAULT_SETTINGS.speedUnit),
@@ -169,11 +191,13 @@ export function readSettings(): AppSettings {
     if (!raw) {
       applyAccent(DEFAULT_SETTINGS.accent);
       applyTheme(DEFAULT_SETTINGS.theme);
+      applySkin(DEFAULT_SETTINGS.skin);
       return DEFAULT_SETTINGS;
     }
     const merged = sanitizeSettings(JSON.parse(raw));
     applyAccent(merged.accent);
     applyTheme(merged.theme);
+    applySkin(merged.skin);
     applyMotion(merged.calmMotion);
     return merged;
   } catch {
@@ -192,6 +216,7 @@ export function writeSettings(patch: Partial<AppSettings>): AppSettings {
   }
   applyAccent(next.accent);
   applyTheme(next.theme);
+  applySkin(next.skin);
   applyMotion(next.calmMotion);
   window.dispatchEvent(new CustomEvent(EVENT, { detail: next }));
   return next;

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Activity, Gauge, Globe, Info, Network, Play, Shield, Signal, SlidersHorizontal, Square, Trash2, Waves, Wifi, Youtube } from 'lucide-react';
+import { ArrowDown, ArrowUp, Activity, Clapperboard, Gauge, Globe, Info, Network, Play, Shield, ShieldAlert, Signal, SlidersHorizontal, Square, Trash2, Waves, Wifi, Youtube } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { communityEndpoint } from '../lib/community';
 import { isNativeApp } from '../lib/nativeBridge';
@@ -9,6 +9,12 @@ import { normalizeSpeedRunPayload } from '../lib/speedPayload';
 import { useSettings } from '../lib/appSettings';
 import { queuePendingSpeedRun, readPendingSpeedRuns, SPEED_PENDING_KEY } from '../lib/speedPending';
 import { PLAYBACK_RATES, YOUTUBE_QUALITIES, requiredMbps, runYoutubeProbe, youtubeQualityVerdict, youtubeSourceLabel, rateLabel, type YoutubeProbeResult } from '../lib/youtubeSpeed';
+import {
+  runVideoQualityTest,
+  videoQualityVerdict,
+  type VideoQualityResult,
+  type VideoQualityStep,
+} from '../lib/videoPlayback';
 import { availableSpeedServers, type SpeedServer } from '../lib/speedEndpoints';
 import {
   bufferbloatVerdict, compareConfigs, formatBytes, guessSpeedCap, networkKindLabel, speedGaugeFraction, speedNetworkLabel, speedRouteLabel,
@@ -234,6 +240,27 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
   const [ytStatus, setYtStatus] = useState('');
   const [ytLive, setYtLive] = useState(0);
   const [ytResult, setYtResult] = useState<YoutubeProbeResult | null>(null);
+
+  /**
+   * Реальное видео: согласие на трафик спрашиваем один раз и запоминаем.
+   * Тест проигрывает настоящее видео и качает десятки мегабайт.
+   */
+  const VQ_CONSENT_KEY = 'pulsenet.videoTest.consent';
+  const [vqConsent, setVqConsent] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(VQ_CONSENT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [vqBusy, setVqBusy] = useState(false);
+  const [vqStep, setVqStep] = useState<VideoQualityStep | null>(null);
+  const [vqIndex, setVqIndex] = useState(0);
+  const [vqTotal, setVqTotal] = useState(0);
+  const [vqResult, setVqResult] = useState<VideoQualityResult | null>(null);
+  const vqAbortRef = useRef<AbortController | null>(null);
+  /** Видимый контейнер плеера: видео должно играть на экране, а не в углу. */
+  const vqHostRef = useRef<HTMLDivElement | null>(null);
   const ytAbortRef = useRef<AbortController | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -272,7 +299,53 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
 
   useEffect(() => { void loadHistory(); }, [loadHistory]);
   useEffect(() => { setProfileId(confirmationProfileId); }, [confirmationProfileId]);
-  useEffect(() => () => { abortRef.current?.abort(); ytAbortRef.current?.abort(); }, []);
+  useEffect(() => () => { abortRef.current?.abort(); ytAbortRef.current?.abort(); vqAbortRef.current?.abort(); }, []);
+
+  /**
+   * Запуск реального теста видео. Первый раз требует согласия на трафик:
+   * тест качает настоящее видео, а не считает по скорости канала.
+   */
+  const startVideoQuality = async () => {
+    if (vqBusy) return;
+    if (!vqConsent) {
+      try {
+        localStorage.setItem(VQ_CONSENT_KEY, '1');
+      } catch {
+        // приватный режим: согласие просто не запомнится
+      }
+      setVqConsent(true);
+    }
+    const controller = new AbortController();
+    vqAbortRef.current = controller;
+    // Контейнер показываем до старта и даём React применить стиль: в скрытом
+    // контейнере Chrome не воспроизводит видео.
+    if (vqHostRef.current) vqHostRef.current.style.display = 'block';
+    setVqBusy(true);
+    setVqResult(null);
+    setVqStep(null);
+    setVqIndex(0);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    try {
+      const res = await runVideoQualityTest({
+        signal: controller.signal,
+        container: vqHostRef.current,
+        onProgress: (step, index, total) => {
+          setVqStep(step);
+          setVqIndex(index + 1);
+          setVqTotal(total);
+        },
+      });
+      setVqResult(res);
+      if (res.ok) showToast('success', `Видео держится до ${res.maxQuality} без остановок`);
+      else if (!res.aborted) showToast('warning', res.reason || 'Тест видео не состоялся');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      showToast('error', message);
+    } finally {
+      setVqBusy(false);
+      vqAbortRef.current = null;
+    }
+  };
 
   const startYoutube = async () => {
     if (ytBusy) return;
@@ -687,6 +760,88 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
             </div>
           );
         })()}
+      </div>
+
+      {/* Реальное видео: проверяем не «сколько канала», а держится ли картинка. */}
+      <div className="rounded-3xl border p-4 space-y-3" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[12.5px] font-bold">
+            <Clapperboard className="w-4 h-4 shrink-0" style={{ color: 'rgb(var(--accent))' }} />
+            Видео вживую: какое качество держится
+          </div>
+          {vqResult?.ok && <span className="text-[11px] font-black tabular-nums shrink-0">{vqResult.maxQuality}</span>}
+        </div>
+
+        <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+          Проигрываем настоящее видео на YouTube и смотрим, на какой ступени плеер ни разу не встал на подгрузку:
+          144p → 1080p. Это честнее расчёта по скорости канала — учитывает и потери, и поведение CDN.
+        </p>
+
+        {!vqConsent && (
+          <div className="rounded-2xl border p-3 flex items-start gap-2" style={{ borderColor: 'rgb(var(--warning) / 0.45)', background: 'rgb(var(--warning) / 0.08)' }}>
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'rgb(var(--warning))' }} />
+            <div className="text-[11px] leading-relaxed" style={{ color: 'var(--text-dim)' }}>
+              Тест расходует трафик: примерно <strong>10–40 МБ</strong> за прогон — зависит от того, до какой ступени дойдёт.
+              Предупреждаем один раз, дальше запускается без вопросов.
+            </div>
+          </div>
+        )}
+
+        {/* Видимый плеер: видео играет на экране, качество поднимается на глазах */}
+        <div
+          ref={vqHostRef}
+          className="rounded-2xl overflow-hidden"
+          style={{ aspectRatio: '16 / 9', background: '#000', display: vqBusy ? 'block' : 'none' }}
+        />
+
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" size="sm" loading={vqBusy} icon={<Play className="w-3.5 h-3.5" />} onClick={() => void startVideoQuality()}>
+            {vqBusy ? 'Идёт тест…' : vqConsent ? (vqResult ? 'Повторить тест видео' : 'Запустить тест видео') : 'Понятно, запустить'}
+          </Button>
+          {vqBusy && (
+            <Button variant="outline" size="sm" icon={<Square className="w-3.5 h-3.5" />} onClick={() => vqAbortRef.current?.abort()}>
+              Остановить
+            </Button>
+          )}
+        </div>
+
+        {vqBusy && vqStep && (
+          <div className="text-[11px] font-semibold tabular-nums" style={{ color: 'rgb(var(--accent))' }}>
+            Ступень {vqIndex} из {vqTotal || 5} · {vqStep.label} · {vqStep.stalls === 0 ? 'без остановок' : `остановок: ${vqStep.stalls}`}
+          </div>
+        )}
+
+        {vqResult && (
+          <div className="space-y-2">
+            <div
+              className="rounded-2xl border p-3"
+              style={{
+                borderColor: `rgb(var(--${vqResult.ok ? 'success' : 'warning'}) / 0.45)`,
+                background: `rgb(var(--${vqResult.ok ? 'success' : 'warning'}) / 0.08)`,
+              }}
+            >
+              <div className="text-[12.5px] font-extrabold" style={{ color: `rgb(var(--${vqResult.ok ? 'success' : 'warning'}))` }}>
+                {videoQualityVerdict(vqResult)}
+              </div>
+              <div className="mt-1 text-[11px] tabular-nums" style={{ color: 'var(--text-dim)' }}>
+                потрачено ≈ {vqResult.approxMb} МБ · {Math.round(vqResult.elapsedMs / 1000)} с
+                {vqResult.reason && !vqResult.ok ? ` · ${vqResult.reason}` : ''}
+              </div>
+            </div>
+            <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
+              {vqResult.steps.map((step) => (
+                <div key={step.id} className="flex items-center justify-between gap-2 py-1.5">
+                  <span className="text-[11.5px] font-bold" style={{ color: step.ok ? 'rgb(var(--success))' : 'rgb(var(--danger))' }}>
+                    {step.ok ? '✓' : '✕'} {step.label}
+                  </span>
+                  <span className="text-[10.5px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                    {step.stalls === 0 ? 'без остановок' : `остановок: ${step.stalls}`} · буфер {step.bufferAhead} с · {step.kbps} кбит/с
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="rounded-3xl border p-4 space-y-3" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>

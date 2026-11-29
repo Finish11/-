@@ -24,6 +24,7 @@ import {
 } from '../lib/speedTest';
 import type { ClientConnectionInfo, VpnProfile, VpnSubscription } from '../types';
 import { Button, Chip, EmptyState, Notice, SectionTitle } from './ui/kit';
+import { SpeedHero } from './SpeedHero';
 
 interface SpeedTestViewProps {
   connection: ClientConnectionInfo | null;
@@ -44,169 +45,6 @@ const PHASE_LABEL: Record<SpeedProgress['phase'], string> = {
   download: 'Загрузка', upload: 'Отдача', done: 'Готово', error: 'Ошибка',
 };
 
-/**
- * Спидометр.
- *
- * Прежняя версия ставила цифры делений внутрь дуги и вела стрелку от центра к
- * ним: на 360 px подписи наезжали друг на друга, а стрелка проходила прямо через
- * надпись «Мбит/с». Здесь тяжёлое кольцо, крупная цифра в центре и всего две
- * подписи на концах — крайние значения шкалы; вместо стрелки по дуге бежит
- * светящаяся точка, перекрывать в центре нечего.
- */
-const SpeedGauge: React.FC<{
-  mbps: number; scaleMbps: number; running: boolean; phase: string; direction?: string;
-  unit: SpeedDisplayUnit; ceiling: GaugeCeiling; idle: boolean; onStart: () => void;
-  /** Итог замера: до запуска показывает «—», после — зафиксированную цифру. */
-  resultMbps?: number | null; error?: string;
-}> = ({ mbps, scaleMbps, running, phase, direction, unit, ceiling, idle, onStart, resultMbps, error }) => {
-  // Масштаб не «дрожит»: в режиме «без предела» он берётся по пику замера.
-  const scale = ceiling === 'auto' ? gaugeAutoCeiling(scaleMbps) : ceiling;
-  const fraction = speedGaugeFraction(mbps, scale);
-  // Дуга как у Speedtest: почти полный круг снизу, разрыв — под подписи.
-  const startAngle = -212;
-  const sweep = 244;
-  const radius = 90;
-  const thickness = 16;
-  const center = 120;
-  const polar = (deg: number, r: number) => {
-    const rad = (deg * Math.PI) / 180;
-    return { x: center + r * Math.cos(rad), y: center + r * Math.sin(rad) };
-  };
-  const arc = (from: number, to: number, r: number) => {
-    const a = polar(from, r);
-    const b = polar(to, r);
-    return `M ${a.x} ${a.y} A ${r} ${r} 0 ${Math.abs(to - from) > 180 ? 1 : 0} 1 ${b.x} ${b.y}`;
-  };
-  const angle = startAngle + sweep * fraction;
-  const dot = polar(angle, radius);
-  const marks = gaugeTickMarks(scale);
-  const first = marks[0];
-  const last = marks[marks.length - 1];
-  const shown = idle ? null : mbps;
-  const hasError = Boolean(error);
-  const labelFirst = polar(startAngle, radius + 22);
-  const labelLast = polar(startAngle + sweep, radius + 22);
-  return (
-    <div className="relative mx-auto w-full" style={{ maxWidth: 272 }}>
-      <svg viewBox="6 22 228 172" className="w-full block" role="img"
-        aria-label={idle ? 'Спидометр скорости, замер не начат'
-          : `Скорость ${formatSpeedIn(mbps, unit)} ${speedUnitLabel(unit)}${hasError ? `, ошибка: ${error}` : ''}`}>
-        <defs>
-          <linearGradient id="gauge-fill" x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0%" stopColor="rgb(var(--accent))" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="rgb(var(--accent))" />
-          </linearGradient>
-        </defs>
-        <path d={arc(startAngle, startAngle + sweep, radius)} fill="none" stroke="var(--surface-2)" strokeWidth={thickness} strokeLinecap="round" />
-        {!idle && !hasError && (
-          <path
-            d={arc(startAngle, startAngle + sweep, radius)}
-            fill="none" stroke="url(#gauge-fill)" strokeWidth={thickness} strokeLinecap="round"
-            pathLength={1} strokeDasharray="1 1"
-            strokeDashoffset={1 - Math.max(0.004, fraction)}
-            className="gauge-arc"
-          />
-        )}
-        {/* Деления по дуге, как в Ookla: короткие штрихи снаружи кольца,
-            каждое пятое — длиннее и ярче. */}
-        {Array.from({ length: 41 }, (_, i) => {
-          const t = i / 40;
-          const deg = startAngle + sweep * t;
-          const long = i % 5 === 0;
-          const a = polar(deg, radius + thickness / 2 + 5);
-          const b = polar(deg, radius + thickness / 2 + (long ? 13 : 9));
-          const passed = t <= fraction && !idle && !hasError;
-          return (
-            <line
-              key={`tick-${i}`}
-              x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-              stroke={passed ? 'rgb(var(--accent))' : 'var(--text-muted)'}
-              strokeOpacity={passed ? 0.9 : long ? 0.5 : 0.28}
-              strokeWidth={long ? 1.6 : 1}
-              strokeLinecap="round"
-            />
-          );
-        })}
-        {/* Только крайние значения: три-четыре подписи на 360 px не читались. */}
-        <text x={labelFirst.x} y={labelFirst.y} textAnchor="middle" dominantBaseline="middle"
-          fontSize="10.5" fill="var(--text-muted)" className="tabular-nums">{formatGaugeTick(first.value, unit)}</text>
-        <text x={labelLast.x} y={labelLast.y} textAnchor="middle" dominantBaseline="middle"
-          fontSize="10.5" fill="var(--text-muted)" className="tabular-nums">{formatGaugeTick(last.value, unit)}</text>
-        {/* Бегущая точка вместо стрелки. */}
-        {!idle && (
-          <>
-            <circle cx={dot.x} cy={dot.y} r={thickness / 2 + 6} fill={hasError ? 'rgb(var(--danger))' : 'rgb(var(--accent))'} opacity="0.18" className="gauge-needle" />
-            <circle cx={dot.x} cy={dot.y} r={thickness / 2 - 1} fill={hasError ? 'rgb(var(--danger))' : 'rgb(var(--accent))'} className="gauge-needle" />
-          </>
-        )}
-      </svg>
-
-      {/* Центр: до старта — кнопка, после — цифра и подпись. */}
-      <div className="absolute inset-x-0 mx-auto flex flex-col items-center justify-center px-9"
-        style={{ top: '18%', bottom: '22%' }}>
-        {idle ? (
-          <button
-            type="button"
-            onClick={onStart}
-            className="grid place-items-center rounded-full text-[13px] font-extrabold uppercase tap"
-            style={{
-              width: 100, height: 100, letterSpacing: '0.02em',
-              border: 'none',
-              color: '#04140d',
-              background: 'linear-gradient(160deg, rgb(var(--accent)), rgb(var(--accent-2)))',
-            }}
-          >
-            Замерить
-          </button>
-        ) : (
-          hasError ? (
-            // Провал замера — не «0 Мбит/с»: ноль означал бы измеренную нулевую
-            // скорость, а здесь скорость просто не измерена.
-            <>
-              <div className="text-[15px] font-extrabold leading-tight text-center" style={{ color: 'rgb(var(--danger))' }}>
-                Замер не состоялся
-              </div>
-              <div className="mt-1 max-w-full text-center text-[10.5px] leading-snug" style={{ color: 'var(--text-muted)' }}>
-                скорость не измерена
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex items-baseline justify-center gap-1.5 tabular-nums">
-                <span className="font-black leading-none" style={{ fontSize: 56, letterSpacing: '-0.045em', color: 'var(--text)' }}>
-                  {shown == null ? '—' : formatSpeedIn(shown, unit)}
-                </span>
-              </div>
-              <div className="mt-1 text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
-                {speedUnitLabel(unit)}
-              </div>
-              <div className="mt-2 max-w-full truncate text-center text-[11px] font-semibold"
-                style={{ color: 'rgb(var(--accent))' }} title={phase}>
-                {phase}
-              </div>
-              {running && direction && (
-                <div className="mt-0.5 text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                  {direction === 'upload' ? '↑ отдача' : '↓ загрузка'}
-                </div>
-              )}
-              {!running && resultMbps != null && (
-                <div className="mt-0.5 text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                  итог замера
-                </div>
-              )}
-            </>
-          )
-        )}
-      </div>
-      {!idle && gaugeExceedsCeiling(mbps, scale) && (
-        <div className="text-center text-[10px] font-semibold" style={{ color: 'rgb(var(--warning))' }}>
-          выше предела шкалы — точное число в карточках ниже
-        </div>
-      )}
-    </div>
-  );
-};
-
 /** Живой график скорости: загрузка и отдача разным цветом, шкала по пику. */
 const SpeedTrace: React.FC<{ points: SpeedTracePoint[]; unit: SpeedDisplayUnit }> = ({ points, unit }) => {
   const geometry = speedTraceGeometry(points, 300, 44);
@@ -225,19 +63,6 @@ const SpeedTrace: React.FC<{ points: SpeedTracePoint[]; unit: SpeedDisplayUnit }
     </div>
   );
 };
-
-const MetricCard: React.FC<{ icon: React.ReactNode; label: string; value: string; unit: string; hint?: string }> = ({ icon, label, value, unit, hint }) => (
-  <div className="rounded-2xl border p-3" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
-    <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
-      {icon}{label}
-    </div>
-    <div className="mt-1 flex items-baseline gap-1">
-      <span className="text-[20px] font-black tabular-nums" style={{ color: 'var(--text)' }}>{value}</span>
-      <span className="text-[10.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>{unit}</span>
-    </div>
-    {hint && <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>{hint}</div>}
-  </div>
-);
 
 export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profiles, subscriptions = [], confirmationProfileId, showToast, onServiceMeasured }) => {
   const [progress, setProgress] = useState<SpeedProgress>({ phase: 'select', mbps: 0, progress: 0, message: '' });
@@ -547,31 +372,48 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
       </SectionTitle>
 
       <div className="rounded-3xl border p-3 sm:p-4" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
-        <SpeedGauge
-          mbps={liveMbps} scaleMbps={scaleMbps} running={running} direction={progress.phase}
-          phase={running || result ? PHASE_LABEL[progress.phase] : ''} unit={unit} ceiling={ceiling}
-          idle={!running && !started} onStart={() => void start()}
-          resultMbps={result?.ok ? result.download.mbps : null}
-          error={!running && result && !result.ok ? (result.error || 'нет сервера замера') : ''}
+        {/* Главный блок в стиле Ookla: кольцо со стрелкой, GO в центре,
+            три метрики одной строкой под кольцом. */}
+        <SpeedHero
+          idle={!running && !started}
+          running={running}
+          mbps={liveMbps}
+          scaleMbps={scaleMbps}
+          ceiling={ceiling}
+          unit={unit}
+          phase={running || result ? PHASE_LABEL[progress.phase] : ''}
+          direction={progress.phase}
+          result={
+            result
+              ? {
+                  ok: result.ok,
+                  downloadMbps: result.download.mbps,
+                  uploadMbps: result.upload.mbps,
+                  pingMs: result.pingMs,
+                  error: result.error,
+                }
+              : null
+          }
+          connectionLine={
+            [connection?.operator || connection?.isp || 'Прямое подключение', selectedServer?.label || 'авто-выбор точки']
+              .filter(Boolean)
+              .join(' · ')
+          }
+          onStart={() => void start()}
+          onStop={() => abortRef.current?.abort()}
         />
 
-        {/* Кнопка сразу под шкалой: стартовать и остановить можно не прокручивая.
-            Подписи разные — раньше «Замерить снова» и «Замерить YouTube» путались
-            и в интерфейсе, и в автотестах. */}
-        <div className="mt-3 space-y-1.5">
-          {running ? (
-            <Button variant="outline" block icon={<Square className="w-4 h-4" />} onClick={() => abortRef.current?.abort()}>
-              Остановить
-            </Button>
-          ) : result ? (
-            <div className="flex gap-1.5">
+        {/* После замера — повтор и настройки. Остановка живёт в самом кольце. */}
+        <div className="mt-3 flex gap-1.5">
+          {!running && result ? (
+            <>
               <Button variant="primary" className="flex-1" icon={<Play className="w-4 h-4" />} onClick={() => void start()}>
                 Повторить
               </Button>
               <Button variant="outline" className="flex-1" icon={<SlidersHorizontal className="w-4 h-4" />} onClick={() => setTuneOpen((value) => !value)}>
                 Настройки
               </Button>
-            </div>
+            </>
           ) : null}
         </div>
 
@@ -584,22 +426,16 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
 
         <SpeedTrace points={trace} unit={unit} />
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {/* Провал замера не показываем как «0 Мбит/с»: ноль — это измеренная
-              нулевая скорость, а не отсутствие замера. */}
-          <MetricCard icon={<ArrowDown className="w-3.5 h-3.5" />} label="Загрузка"
-            value={showResults ? formatSpeedIn(result!.download.mbps, unit) : '—'} unit={speedUnitLabel(unit)}
-            hint={showResults ? formatBytes(result!.download.bytes) : undefined} />
-          <MetricCard icon={<ArrowUp className="w-3.5 h-3.5" />} label="Отдача"
-            value={showResults ? formatSpeedIn(result!.upload.mbps, unit) : '—'} unit={speedUnitLabel(unit)}
-            hint={showResults ? formatBytes(result!.upload.bytes) : undefined} />
-          <MetricCard icon={<Activity className="w-3.5 h-3.5" />} label="Задержка"
-            value={showResults && result!.pingMs != null ? String(Math.round(result!.pingMs)) : '—'} unit="мс"
-            hint={showResults ? (result!.loadedPingMs != null ? `под нагрузкой ${Math.round(result!.loadedPingMs)} мс` : 'нагрузка не измерена') : undefined} />
-          <MetricCard icon={<Waves className="w-3.5 h-3.5" />} label="Джиттер"
-            value={showResults && result!.jitterMs != null ? String(Math.round(result!.jitterMs)) : '—'} unit="мс"
-            hint={showResults ? 'разброс задержки' : undefined} />
-        </div>
+        {/* Загрузка, отдача и задержка уже показаны в кольце; здесь только
+            подробности, которых там нет: объёмы, джиттер и задержка под нагрузкой. */}
+        {showResults && (
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10.5px]"
+            style={{ color: 'var(--text-muted)' }}>
+            <span className="tabular-nums">передано {formatBytes(result!.download.bytes)} ↓ · {formatBytes(result!.upload.bytes)} ↑</span>
+            {result!.jitterMs != null && <span className="tabular-nums">джиттер {Math.round(result!.jitterMs)} мс</span>}
+            {result!.loadedPingMs != null && <span className="tabular-nums">под нагрузкой {Math.round(result!.loadedPingMs)} мс</span>}
+          </div>
+        )}
         {showResults && (
           <div className="mt-2 flex flex-wrap gap-1.5" data-testid="speed-network-badge">
             <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border"

@@ -4,6 +4,7 @@ import { apiFetch } from '../lib/api';
 import { communityEndpoint } from '../lib/community';
 import { isNativeApp } from '../lib/nativeBridge';
 import { suggestActiveNode } from '../lib/appConfirmations';
+import { matchExitToProfile } from '../lib/nodeMatch';
 import { runSpeedTest, SPEED_TRAFFIC, type SpeedProgress, type SpeedTestResult } from '../lib/speedRunner';
 import { normalizeSpeedRunPayload } from '../lib/speedPayload';
 import { useSettings } from '../lib/appSettings';
@@ -380,6 +381,7 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
   // автоматически — пользователю не нужно угадывать, какой конфиг включён.
   useEffect(() => {
     if (!connection?.ip) return;
+    let alive = true;
     try {
       const remembered = JSON.parse(localStorage.getItem('pulsenet.route.memory') || '{}') || {};
       const suggestion = suggestActiveNode(profiles, {
@@ -387,6 +389,19 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
       });
       if (suggestion && suggestion.profile.id !== profileId) { setProfileId(suggestion.profile.id); setAutoNote(suggestion.reason); }
     } catch { /* без памяти автоопределения просто нет */ }
+
+    // Если по полю server_ip не совпало — резолвим хосты узлов через DoH и
+    // ищем совпадение с внешним IP. Это и есть автоопределение включённого
+    // конфига: пользователю больше не нужно выбирать его руками.
+    void (async () => {
+      const match = await matchExitToProfile(profiles, connection.ip);
+      if (!alive || !match) return;
+      if (match.profile.id === profileId) return;
+      setProfileId(match.profile.id);
+      setAutoNote(`${match.reason}. Определено автоматически.`);
+    })();
+
+    return () => { alive = false; };
   }, [profiles, connection?.ip, connection?.vpn_package, profileId]);
 
   /**
@@ -864,20 +879,39 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
             Добавьте «ПульсСети» в проксируемые приложения в VPN-клиенте и повторите.
           </Notice>
         )}
-        <label className="block text-[11px]" style={{ color: 'var(--text-muted)' }}>
-          Конфиг, который сейчас включён в VPN-клиенте
-          <select
-            value={profileId ?? ''}
-            disabled={running}
-            onChange={(event) => setProfileId(event.target.value ? Number(event.target.value) : null)}
-            className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[12px] outline-none"
-            style={{ borderColor: 'var(--line)', background: 'var(--surface-2)', color: 'var(--text)' }}
-          >
-            <option value="">{route === 'vpn' ? 'Не указан (без имени конфига)' : 'Без VPN (напрямую)'}</option>
-            {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-          </select>
-        </label>
-        {autoNote && <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>{autoNote}</div>}
+        <div className="space-y-1.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[11px] shrink-0" style={{ color: 'var(--text-muted)' }}>Включённый конфиг</span>
+            <span
+              className="text-[11.5px] font-bold text-right break-anywhere"
+              style={{ color: activeProfile ? 'rgb(var(--success))' : 'var(--text-dim)' }}
+            >
+              {activeProfile
+                ? activeProfile.name
+                : route === 'vpn'
+                ? 'VPN включён, узел не сопоставлен'
+                : 'Без VPN (напрямую)'}
+            </span>
+          </div>
+          {autoNote && (
+            <div className="text-[10.5px] leading-snug" style={{ color: 'var(--text-muted)' }}>{autoNote}</div>
+          )}
+          <details>
+            <summary className="text-[10.5px] cursor-pointer select-none" style={{ color: 'var(--text-muted)' }}>
+              Указать вручную
+            </summary>
+            <select
+              value={profileId ?? ''}
+              disabled={running}
+              onChange={(event) => setProfileId(event.target.value ? Number(event.target.value) : null)}
+              className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[12px] outline-none"
+              style={{ borderColor: 'var(--line)', background: 'var(--surface-2)', color: 'var(--text)' }}
+            >
+              <option value="">{route === 'vpn' ? 'Не указан (без имени конфига)' : 'Без VPN (напрямую)'}</option>
+              {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+            </select>
+          </details>
+        </div>
         <label className="block text-[11px]" style={{ color: 'var(--text-muted)' }}>
           Сервер замера
           <select

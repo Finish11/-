@@ -315,6 +315,13 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Явная проверка вместо HTML5-валидации: `required` на заголовке блокировал
+    // submit молча — кнопка «Сохранить отчёт» выглядела мёртвой, потому что
+    // браузер не показывал ни сообщения, ни прокрутки к полю.
+    if (!title.trim()) {
+      showToast('warning', 'Введите заголовок — по нему сбой найдут другие');
+      return;
+    }
     setSaving(true);
     try {
       if (editing) {
@@ -1069,7 +1076,6 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
             <span className="block text-[11.5px] font-semibold text-dim mb-1.5">Заголовок</span>
             <input
               type="text"
-              required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Например: на МТС работают только ВК и Госуслуги"

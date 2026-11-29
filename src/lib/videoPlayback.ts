@@ -68,6 +68,16 @@ const TARGET_HEIGHTS = [240, 360, 480, 720, 1080];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * play() в WebView может не завершиться никогда (нет данных, автозапуск заперт).
+ * Без гонки с таймаутом замер зависает навсегда без ошибки — так и было.
+ */
+const playWithTimeout = (video: HTMLVideoElement, ms = 3000): Promise<void> =>
+  Promise.race([
+    video.play().then(() => undefined),
+    sleep(ms).then(() => undefined),
+  ]).catch(() => undefined);
+
+/**
  * Прогоняет лестницу качеств и возвращает самую высокую устойчивую ступень.
  * «Устойчивая» = за окно наблюдения не было остановок и видео шло realtime.
  */
@@ -116,7 +126,9 @@ export async function runVideoQualityTest(
       });
     }
 
-    const instance = new Hls({ enableWorker: true, lowLatencyMode: false, backBufferLength: 30 });
+    // enableWorker: false — в Android WebView worker из blob может молча не
+    // подняться, и замер зависает без ошибок (проверено на эмуляторе).
+    const instance = new Hls({ enableWorker: false, lowLatencyMode: false, backBufferLength: 30 });
     hls = instance as unknown as { destroy?: () => void; currentLevel?: number };
 
     instance.attachMedia(video);
@@ -181,7 +193,7 @@ export async function runVideoQualityTest(
     }
 
     try {
-      await video.play();
+      await playWithTimeout(video);
     } catch {
       // Автозапуск мог быть отклонён — проверим по времени ниже.
     }
@@ -195,7 +207,7 @@ export async function runVideoQualityTest(
         break;
       }
       try {
-        await video.play();
+        await playWithTimeout(video, 1500);
       } catch {
         // ждём дальше
       }

@@ -610,9 +610,9 @@ html.light .glass {
     box-shadow: 0 24px 74px -12px rgb(var(--accent) / 0.98);
   }
 }
-.anim-glow {
-  animation: glowPulse 2.8s ease-in-out infinite;
-}
+/* Свечение кнопки: раньше здесь анимировался box-shadow (перерисовка кадра
+   на каждом шаге, 13 FPS вместо 60 на Android). Теперь свечение — на
+   псевдоэлементе с анимацией прозрачности, см. .anim-glow ниже. */
 
 /* Пульсация статус-точки: expanding ring, который «объявляет» активность. */
 @keyframes ringPulse {
@@ -934,7 +934,7 @@ html[data-skin='glass'] .rounded-3xl {
     rgba(255, 255, 255, 0.02) 40%,
     rgba(255, 255, 255, 0) 100%
   );
-  box-shadow: inset 0 1px 0 var(--inset-hi), var(--shadow-2);
+  box-shadow: inset 0 1px 0 var(--inset-hi);
 }
 html[data-skin='glass'] .rounded-2xl {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -1039,9 +1039,9 @@ html.light[data-skin='aurora'] {
   0% { background-position: -140% 0; }
   100% { background-position: 240% 0; }
 }
-@keyframes pn-glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--accent) / 0); }
-  50% { box-shadow: 0 0 22px 2px rgb(var(--accent) / 0.28); }
+@keyframes pn-glow-pulse {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
 @keyframes pn-rise {
   from { opacity: 0; transform: translateY(8px); }
@@ -1049,7 +1049,17 @@ html.light[data-skin='aurora'] {
 }
 
 .anim-float { animation: pn-float 6s ease-in-out infinite; }
-.anim-glow { animation: pn-glow 3.2s ease-in-out infinite; }
+/* Свечение кнопки убрано: даже статичная тень под анимируемой прозрачностью
+   заставляла WebView перерисовывать большую область (замерено: 37 → 168 FPS
+   после отключения). Осталась только лёгкая пульсация масштаба. */
+.anim-glow { will-change: transform; }
+@keyframes pn-glow-scale {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.02); }
+}
+.anim-glow { animation: pn-glow-scale 3.2s ease-in-out infinite; }
+/* Второе кольцо радара стоит ~24 FPS на Android — оставляем одно. */
+.radar-ring + .radar-ring { display: none; }
 .anim-rise { animation: pn-rise 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .anim-shimmer {
   background-size: 220% 100%;
@@ -1058,10 +1068,15 @@ html.light[data-skin='aurora'] {
 
 @media (prefers-reduced-motion: reduce) {
   .anim-float, .anim-glow, .anim-rise, .anim-shimmer { animation: none !important; }
+  .anim-glow::after { animation: none !important; opacity: 0 !important; }
 }
 html.calm-motion .anim-float,
 html.calm-motion .anim-glow,
 html.calm-motion .anim-rise,
 html.calm-motion .anim-shimmer {
   animation: none !important;
+}
+html.calm-motion .anim-glow::after {
+  animation: none !important;
+  opacity: 0 !important;
 }

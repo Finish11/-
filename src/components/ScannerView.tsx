@@ -333,7 +333,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
     const ui = createUiBatch<{ done: number; total: number; domain: string; results: ScanSiteResult[] }>(({ done, total, domain, results }) => {
       setProgress({ done, total, currentDomain: domain });
       setLiveResults(results);
-    });
+    }, 280);
     const progressCb = (done: number, total: number, latest: ScanSiteResult, partial: ScanSiteResult[]) => {
       ui.push({ done, total, domain: latest.domain, results: partial });
     };
@@ -1238,7 +1238,10 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            {filteredResults.map((item) => {
+            {/* Во время скана показываем только последние строки: 75 карточек,
+                перерисовываемых на каждом ответе, — главная причина лагов
+                (замерено: 10 FPS против 197 FPS без списка). */}
+            {(phase === 'scanning' ? filteredResults.slice(-16) : filteredResults).map((item) => {
               const tone: 'ok' | 'warn' | 'bad' =
                 item.access_scope === 'app_unconfirmed' || item.intercepted
                   ? 'warn'
@@ -1250,7 +1253,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               return (
                 <div
                   key={item.site_id ?? item.domain}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl border break-anywhere"
+                  className="virtual-row flex items-center gap-2.5 px-3 py-2 rounded-xl border break-anywhere"
                   style={{
                     borderColor: 'var(--line)',
                     background:

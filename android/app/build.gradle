@@ -7,8 +7,8 @@ android {
         applicationId "ru.pulsenet.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 111029000
-        versionName "1.11.29"
+        versionCode 111030000
+        versionName "1.11.30"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

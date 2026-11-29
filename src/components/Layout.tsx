@@ -438,7 +438,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 style={{ color: isActive ? 'rgb(var(--accent))' : 'var(--text-muted)' }}
               >
                 <span className="relative grid place-items-center w-full max-w-[46px] h-7">
-                  <Icon className="w-[19px] h-[19px]" />
+                  <Icon className={isActive ? 'w-[21px] h-[21px] transition-transform' : 'w-[19px] h-[19px] transition-transform'} />
                   {item.dot && (
                     <span
                       className="absolute top-0 right-2 w-1.5 h-1.5 rounded-full ring-2"
@@ -446,7 +446,13 @@ export const Layout: React.FC<LayoutProps> = ({
                     />
                   )}
                 </span>
-                <span className="w-full truncate px-0.5 text-center text-[9px] font-semibold leading-none tracking-tight">{item.mobileLabel}</span>
+                <span
+                  className={`w-full truncate px-0.5 text-center leading-none tracking-tight ${
+                    isActive ? 'text-[9.5px] font-black' : 'text-[9px] font-medium'
+                  }`}
+                >
+                  {item.mobileLabel}
+                </span>
               </button>
             );
           })}

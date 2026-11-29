@@ -162,9 +162,9 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
         </Button>
       }
     >
-      <div className="space-y-6 pb-2">
+      <div className="space-y-4 pb-2">
         {/* ---------- Оформление ---------- */}
-        <section className="space-y-2.5">
+        <section className="rounded-2xl border p-3.5 space-y-2.5" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
           <SectionTitle hint="Тема и акцент применяются сразу">Оформление</SectionTitle>
 
           <Segmented<ThemeMode>
@@ -244,7 +244,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
         </section>
 
         {/* ---------- Профиль сети ---------- */}
-        <section className="space-y-2.5">
+        <section className="rounded-2xl border p-3.5 space-y-2.5" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
           <SectionTitle hint="Влияет на трактовку замера: белые списки обычно вводят только в мобильных сетях">
             Профиль сети
           </SectionTitle>
@@ -334,7 +334,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
         </section>
 
         {/* ---------- Замеры ---------- */}
-        <section className="space-y-2.5">
+        <section className="rounded-2xl border p-3.5 space-y-2.5" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
           <SectionTitle hint="В приложении для Android доступны настоящие пробы с телефона">
             Замеры
           </SectionTitle>
@@ -346,7 +346,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
         </section>
 
         {/* ---------- Скорость проверок ---------- */}
-        <section className="space-y-2.5">
+        <section className="rounded-2xl border p-3.5 space-y-2.5" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
           <SectionTitle hint="Сколько ждать ответы сайтов и в чём показывать скорость">
             Замеры и проверки
           </SectionTitle>
@@ -379,7 +379,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
         </section>
 
         {/* ---------- О приложении ---------- */}
-        <section className="space-y-2.5">
+        <section className="rounded-2xl border p-3.5 space-y-2.5" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
           <SectionTitle
             hint="Обновления раздаются через GitHub Releases"
             right={<span className="font-mono text-[11px] text-muted">{versionLabel(version, isNativeApp())}</span>}

@@ -423,7 +423,7 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
               ? 'Не удалось измерить: проверьте соединение'
               : result && result.ok
                 ? <span className="font-semibold" style={{ color: 'var(--text)' }}>
-                    Итог: {result.download.mbps.toFixed(1)} ↓ · {result.upload.mbps.toFixed(1)} ↑
+                    Итог: {result.download.mbps.toFixed(1).replace('.', ',')} ↓ · {result.upload.mbps.toFixed(1).replace('.', ',')} ↑
                     {result.pingMs != null ? ` · ${Math.round(result.pingMs)} мс` : ''}
                   </span>
                 : `≈${Math.round((lite ? SPEED_TRAFFIC.lite : SPEED_TRAFFIC.full).download / 1024 / 1024)} МБ трафика за замер`}

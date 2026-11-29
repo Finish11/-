@@ -318,6 +318,45 @@ html.light .glass {
   border-radius: 1.5rem;
 }
 /* Нажатие с пружинным отскоком: иконки, чипы, кнопки. */
+/* ============================ ВХОД СПИСКОВ ============================
+   Общий приём для всех списков: строки поднимаются снизу с задержкой по
+   порядку. Анимируются только opacity и transform — это дёшево для WebView,
+   в отличие от теней, градиентов и высоты. Задержку задаёт элемент:
+   style={{ '--i': index }}. */
+@keyframes staggerUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.stagger-in > * {
+  animation: staggerUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+  will-change: transform, opacity;
+}
+/* Порядок появления без правки разметки: первые десять блоков экрана
+   поднимаются по очереди. Дальше — без задержки, чтобы длинный список
+   не «догонял» пользователя. */
+.stagger-in > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-in > *:nth-child(2) { animation-delay: 55ms; }
+.stagger-in > *:nth-child(3) { animation-delay: 110ms; }
+.stagger-in > *:nth-child(4) { animation-delay: 165ms; }
+.stagger-in > *:nth-child(5) { animation-delay: 220ms; }
+.stagger-in > *:nth-child(n + 6) { animation-delay: 260ms; }
+/* Спокойные анимации и системный reduced-motion выключают вход целиком. */
+html.calm-motion .stagger-in > * {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stagger-in > * {
+    animation: none;
+  }
+}
+
 .press-spring {
   transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1),
     box-shadow 0.25s ease, background-color 0.2s ease, border-color 0.2s ease,

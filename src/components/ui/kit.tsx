@@ -83,16 +83,19 @@ export const Card: React.FC<{
   elev?: 1 | 2 | 3;
 }> = ({ children, className = '', accent = false, onClick, elev = 2 }) => (
   <div
+    data-elev={elev}
     onClick={onClick}
-    className={`relative rounded-[1.5rem] border p-4 sm:p-5 ${className} ${
+    className={`relative rounded-[1.35rem] border p-4 sm:p-5 ${className} ${
       onClick ? 'hover-lift press-spring' : ''
     }`}
     style={{
-      borderColor: 'var(--line)',
-      background: accent
-        ? 'radial-gradient(120% 90% at 50% -20%, rgb(var(--accent) / 0.16), transparent 60%), var(--surface)'
-        : 'var(--surface)',
-      boxShadow: `var(--shadow-${elev}), inset 0 1px 0 var(--inset-hi)`,
+      /* Плоская поверхность + волосяная рамка вместо размытой тени.
+         Размытая тень на карточке, содержимое которой обновляется, заставляла
+         WebView перерисовывать всю карточку: на Android это стоило кадров.
+         Объём даёт рамка и внутренняя подсветка кромки. */
+      borderColor: accent ? 'rgb(var(--accent) / 0.32)' : 'var(--line)',
+      background: 'var(--surface)',
+      boxShadow: 'inset 0 1px 0 var(--inset-hi)',
     }}
   >
     {children}
@@ -226,8 +229,13 @@ export const SectionTitle: React.FC<{
 }> = ({ children, hint, right, className = '' }) => (
   <div className={`flex items-start justify-between gap-3 ${className}`}>
     <div className="min-w-0">
-      <h3 className="text-[13px] font-bold uppercase tracking-wider text-muted">{children}</h3>
-      {hint && <p className="text-[12px] text-dim mt-0.5 leading-snug">{hint}</p>}
+      {/* Заголовок раздела — не подпись, а ориентир: крупнее, с акцентной
+          риской слева, чтобы экран читался сверху вниз за один взгляд. */}
+      <h3 className="flex items-center gap-2 text-[12px] font-black uppercase tracking-[0.16em]" style={{ color: 'var(--text-muted)' }}>
+        <span aria-hidden="true" className="inline-block w-1 h-3.5 rounded-full" style={{ background: 'rgb(var(--accent))' }} />
+        {children}
+      </h3>
+      {hint && <p className="text-[12px] text-dim mt-1 leading-snug">{hint}</p>}
     </div>
     {right && <div className="shrink-0">{right}</div>}
   </div>

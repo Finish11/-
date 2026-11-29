@@ -753,7 +753,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
   const vpnKnown = connection?.vpn_source === 'system';
 
   return (
-    <div className="space-y-4">
+    <div className="stagger-in space-y-4">
       {/* ---------- Заголовок ---------- */}
       <header className="space-y-2">
         <h1 className="text-[22px] font-black tracking-tight">VPN-узлы</h1>

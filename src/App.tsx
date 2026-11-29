@@ -424,7 +424,7 @@ export function App() {
           </div>
         ) : (
           <>
-            <div className={`anim-fade-up ${activeTab === 'scanner' ? '' : 'hidden'}`}>
+            <div className={`anim-fade-up stagger-in ${activeTab === 'scanner' ? '' : 'hidden'}`}>
               <ScannerView
                 user={user}
                 sites={sites}
@@ -474,7 +474,7 @@ export function App() {
 
             {/* Экран не размонтируем: замер продолжается при переключении вкладок,
                 а по завершении всплывает тост с результатом (см. SpeedTestView). */}
-            <div className={activeTab === 'speed' ? '' : 'hidden'}>
+            <div className={`stagger-in ${activeTab === 'speed' ? '' : 'hidden'}`}>
               <SpeedTestView
                 connection={connection}
                 profiles={vpnProfiles}

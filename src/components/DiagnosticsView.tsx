@@ -86,7 +86,7 @@ export const DiagnosticsView: React.FC<{ showToast: (type: 'success' | 'error' |
   const persisted = getPersistedErrors();
 
   return (
-    <div className="space-y-4">
+    <div className="stagger-in space-y-4">
       <SectionTitle hint="Копируемые логи и проверка всех функций в один клик">Диагностика</SectionTitle>
 
       <Card accent>

@@ -307,7 +307,7 @@ export const SitesView: React.FC<SitesViewProps> = ({ sites, setSites, darkMode,
   const enabledCount = sites.filter((s) => Boolean(s.enabled)).length;
 
   return (
-    <div className="space-y-4">
+    <div className="stagger-in space-y-4">
       <header className="space-y-2">
         <h1 className="text-[22px] font-black tracking-tight">Каталог сайтов</h1>
         <p className="text-[12.5px] text-dim leading-snug">

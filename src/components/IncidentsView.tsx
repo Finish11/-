@@ -517,7 +517,7 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
   const uniqueRegionsInFeed = Array.from(new Set(visibleIncidents.map((i) => i.region)));
 
   return (
-    <div className="space-y-4">
+    <div className="stagger-in space-y-4">
       <header className="space-y-2">
         <h1 className="text-[22px] font-black tracking-tight">Карта сбоев</h1>
         <p className="text-[12.5px] text-dim leading-snug">

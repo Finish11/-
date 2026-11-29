@@ -140,7 +140,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="stagger-in space-y-4">
       <header className="space-y-2">
         <h1 className="text-[22px] font-black tracking-tight">История</h1>
         <p className="text-[12.5px] text-dim leading-snug">

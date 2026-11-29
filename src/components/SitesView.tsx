@@ -308,30 +308,30 @@ export const SitesView: React.FC<SitesViewProps> = ({ sites, setSites, darkMode,
 
   return (
     <div className="stagger-in space-y-4">
-      <header className="space-y-2">
-        <h1 className="text-[22px] font-black tracking-tight">Каталог сайтов</h1>
-        <p className="text-[12.5px] text-dim leading-snug">
-          Включено для проверки: {enabledCount} из {sites.length} — это про список, а не про доступность.
-          Белый список Минцифры — {roleCounts.whitelist},
-          нейтральные — {roleCounts.neutral}, заблокированы РКН — {roleCounts.rkn}. Статусы сверены
-          на ноябрь 2026. Здесь показан ответ веб-страницы; ручные проверки приложений находятся
-          в карточках «Мои сервисы» и не помечают сайт как недоступный.
-        </p>
-        <div className="flex flex-wrap gap-2 pt-1">
+      <header className="space-y-3">
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-black tracking-tight leading-tight">Каталог сайтов</h1>
+            <p className="text-[11.5px] text-dim mt-0.5">
+              Включено {enabledCount} из {sites.length} · статусы на ноябрь 2026
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <Button variant="primary" size="md" icon={<Plus className="w-4 h-4" />} onClick={openCreateModal}>
             Добавить сайт
           </Button>
           <Button variant="soft" size="md" icon={<RefreshCw className="w-4 h-4" />} onClick={() => void handleCheckAll()}>
-            {checkingAll ? `Остановить · ${checkProgress}` : 'Проверить все сайты'}
+            {checkingAll ? `Остановить · ${checkProgress}` : 'Проверить все'}
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="md"
             loading={resetting}
             icon={<RotateCcw className="w-4 h-4" />}
             onClick={handleResetDefaults}
           >
-            Вернуть базу
+            Сброс
           </Button>
         </div>
       </header>
@@ -341,15 +341,26 @@ export const SitesView: React.FC<SitesViewProps> = ({ sites, setSites, darkMode,
           {checkProgress ? ` · ${checkProgress}` : ''}
         </div>
       )}
-      <div className="text-[11px] text-dim">
-        Режим «{settings.scanSpeed === 'fast' ? 'Быстро' : settings.scanSpeed === 'balanced' ? 'Сбалансированно' : 'Подробно'}»:
-        сайты уходят пачками по {scanBudgetFor(settings.scanSpeed).concurrency}, вся проверка ограничена
-        {' '}{Math.round(scanBudgetFor(settings.scanSpeed).totalMs / 1000)} с
-        {enabledCount > 0 ? `, обычно укладывается в ${worstCaseSeconds(scanBudgetFor(settings.scanSpeed), enabledCount)} с` : ''}.
-        Молчавшие переспрашиваются — вердикт «не отвечает» без повтора не выносится. Режим меняется в настройках.
-      </div>
-      <Notice tone="info">Это история проб, а не постоянный мониторинг. После смены Wi-Fi/VPN запустите проверку заново.
-        «Ответ адреса» не означает работу приложения; старые результаты помечены временем проверки.</Notice>
+
+      {/* Всё, что раньше занимало пол-экрана текстом, — под раскрывашкой.
+          Перед списком важны цифры и поиск, а не объяснение методики. */}
+      <details className="rounded-2xl border px-3 py-2" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+        <summary className="text-[11.5px] font-semibold cursor-pointer" style={{ color: 'var(--text-dim)' }}>
+          Как считается и что значит «отвечает»
+        </summary>
+        <div className="mt-2 space-y-1.5 text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+          <p>
+            Режим «{settings.scanSpeed === 'fast' ? 'Быстро' : settings.scanSpeed === 'balanced' ? 'Сбалансированно' : 'Подробно'}»:
+            пачки по {scanBudgetFor(settings.scanSpeed).concurrency}, вся проверка до
+            {' '}{Math.round(scanBudgetFor(settings.scanSpeed).totalMs / 1000)} с
+            {enabledCount > 0 ? `, обычно ${worstCaseSeconds(scanBudgetFor(settings.scanSpeed), enabledCount)} с` : ''}. Молчавшие переспрашиваются.
+          </p>
+          <p>
+            Показан ответ веб-страницы. «Ответ адреса» не доказывает работу приложения — ручные проверки живут
+            в «Моих сервисах». Это история проб, а не постоянный мониторинг: после смены Wi-Fi или VPN запустите заново.
+          </p>
+        </div>
+      </details>
 
       {/* Поиск и фильтры */}
       <section className="space-y-2.5">
@@ -491,7 +502,7 @@ export const SitesView: React.FC<SitesViewProps> = ({ sites, setSites, darkMode,
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[13px] font-bold truncate">{site.name}</span>
+                      <span className="text-[14px] font-bold truncate tracking-tight">{site.name}</span>
                       <span
                         className="text-[9px] font-bold px-1.5 py-0.5 rounded font-mono"
                         title={CATEGORY_META[site.category]?.label}
@@ -515,7 +526,11 @@ export const SitesView: React.FC<SitesViewProps> = ({ sites, setSites, darkMode,
                             пробуем ещё
                           </span>
                         )}
-                        {site.last_latency_ms != null && !pingingIds.has(site.id) ? ` · ${Math.round(site.last_latency_ms)} мс` : ''}
+                        {site.last_latency_ms != null && !pingingIds.has(site.id) ? (
+                          <span className="font-bold tabular-nums" style={{ color: 'rgb(var(--accent))' }}>
+                            {' · '}{Math.round(site.last_latency_ms)} мс
+                          </span>
+                        ) : ''}
                       </span>
                     </div>
                   </div>

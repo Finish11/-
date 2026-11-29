@@ -755,13 +755,12 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
   return (
     <div className="stagger-in space-y-4">
       {/* ---------- Заголовок ---------- */}
-      <header className="space-y-2">
-        <h1 className="text-[22px] font-black tracking-tight">VPN-узлы</h1>
-        <p className="text-[12.5px] text-dim leading-snug">
-          Подписки и узлы: проверяем доступность каждого сервера и показываем статус. Туннеля внутри
-          приложения нет — подключение выполняет ваш VPN-клиент.
-        </p>
-        <div className="flex flex-wrap gap-2 pt-1">
+      <header className="space-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-black tracking-tight leading-tight">VPN-узлы</h1>
+          <p className="text-[11.5px] text-dim mt-0.5">Подписки и узлы: проверяем доступность каждого сервера</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="primary"
             size="md"
@@ -770,10 +769,19 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
           >
             Добавить подписку
           </Button>
-          <Button variant="outline" size="md" icon={<Plus className="w-4 h-4" />} onClick={openCreate}>
+          <Button variant="soft" size="md" icon={<Plus className="w-4 h-4" />} onClick={openCreate}>
             Узел вручную
           </Button>
         </div>
+        <details className="rounded-2xl border px-3 py-2" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+          <summary className="text-[11.5px] font-semibold cursor-pointer" style={{ color: 'var(--text-dim)' }}>
+            Туннеля внутри приложения нет
+          </summary>
+          <p className="mt-2 text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+            Подключение выполняет ваш VPN-клиент, а ПульсСети проверяет, какие узлы живы сейчас, и подсказывает,
+            какой из них включён.
+          </p>
+        </details>
       </header>
 
       {/* ---------- Текущее соединение ---------- */}

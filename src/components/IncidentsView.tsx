@@ -518,15 +518,23 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
 
   return (
     <div className="stagger-in space-y-4">
-      <header className="space-y-2">
-        <h1 className="text-[22px] font-black tracking-tight">Карта сбоев</h1>
-        <p className="text-[12.5px] text-dim leading-snug">
-          {IS_DEMO_BUILD
-            ? communityUrl
-              ? 'Отчёты отправляются на общий сервер и объединяются с отметками других пользователей. Неотправленные остаются в локальной очереди.'
-              : 'Пока отчёты сохраняются только на этом устройстве. Подключите общий HTTPS-сервер, чтобы они доходили до владельца и других пользователей.'
-            : 'Регионы, где глушат мобильный интернет или включили белые списки. Отметки ставят такие же пользователи, как вы — каждая подписана автором и временем.'}
-        </p>
+      <header className="space-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-black tracking-tight leading-tight">Карта сбоев</h1>
+          <p className="text-[11.5px] text-dim mt-0.5">Отметки ставят такие же пользователи, как вы</p>
+        </div>
+        <details className="rounded-2xl border px-3 py-2" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+          <summary className="text-[11.5px] font-semibold cursor-pointer" style={{ color: 'var(--text-dim)' }}>
+            Откуда берутся отметки
+          </summary>
+          <p className="mt-2 text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+            {IS_DEMO_BUILD
+              ? communityUrl
+                ? 'Отчёты отправляются на общий сервер и объединяются с отметками других пользователей. Неотправленные остаются в локальной очереди.'
+                : 'Пока отчёты сохраняются только на этом устройстве. Подключите общий HTTPS-сервер, чтобы они доходили до владельца и других пользователей.'
+              : 'Регионы, где глушат мобильный интернет или включили белые списки. Каждая отметка подписана автором и временем.'}
+          </p>
+        </details>
         <div className="flex flex-wrap gap-2 pt-1">
           <Button
             variant="primary"

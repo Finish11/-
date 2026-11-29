@@ -141,12 +141,20 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
   return (
     <div className="stagger-in space-y-4">
-      <header className="space-y-2">
-        <h1 className="text-[22px] font-black tracking-tight">История</h1>
-        <p className="text-[12.5px] text-dim leading-snug">
-          Все замеры сохраняются здесь. Синяя полоса — сайты РФ, зелёная — нейтральные: если синяя
-          высокая, а зелёная падает, включены белые списки.
-        </p>
+      <header className="space-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-black tracking-tight leading-tight">История</h1>
+          <p className="text-[11.5px] text-dim mt-0.5">Все замеры сохраняются здесь</p>
+        </div>
+        <details className="rounded-2xl border px-3 py-2" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+          <summary className="text-[11.5px] font-semibold cursor-pointer" style={{ color: 'var(--text-dim)' }}>
+            Как читать полосы
+          </summary>
+          <p className="mt-2 text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+            Синяя полоса — сайты РФ, зелёная — нейтральные. Если синяя высокая, а зелёная падает,
+            включены белые списки.
+          </p>
+        </details>
         <div className="flex flex-wrap gap-2 pt-1">
           <Button variant="primary" size="md" icon={<Radar className="w-4 h-4" />} onClick={onGoToScanner}>
             Новый замер

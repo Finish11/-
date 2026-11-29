@@ -664,12 +664,23 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
           </div>
         )}
 
-        {/* Видимый плеер: видео играет на экране, качество поднимается на глазах */}
+        {/* Видимый плеер: видео играет на экране, качество поднимается на глазах.
+            Плашка в углу показывает текущую ступень — иначе подъём качества
+            не виден, картинка просто «идёт». */}
         <div
-          ref={vqHostRef}
-          className="rounded-2xl overflow-hidden"
+          className="relative rounded-2xl overflow-hidden"
           style={{ aspectRatio: '16 / 9', background: '#000', display: vqBusy ? 'block' : 'none' }}
-        />
+        >
+          <div ref={vqHostRef} className="absolute inset-0" />
+          {vqStep && (
+            <span
+              className="absolute right-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums"
+              style={{ background: 'rgba(0,0,0,0.55)', color: '#fff', backdropFilter: 'none' }}
+            >
+              {vqStep.label}
+            </span>
+          )}
+        </div>
 
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" size="sm" loading={vqBusy} icon={<Play className="w-3.5 h-3.5" />} onClick={() => void startVideoQuality()}>
@@ -684,7 +695,8 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
 
         {vqBusy && vqStep && (
           <div className="text-[11px] font-semibold tabular-nums" style={{ color: 'rgb(var(--accent))' }}>
-            Ступень {vqIndex} из {vqTotal || 5} · {vqStep.label} · {vqStep.stalls === 0 ? 'без остановок' : `остановок: ${vqStep.stalls}`}
+            Ступень {vqIndex} из {vqTotal || 6} · {vqStep.label} · проиграно {vqStep.playedSec} с
+            {vqStep.ok ? ' · без остановок' : ' · не держится'}
           </div>
         )}
 

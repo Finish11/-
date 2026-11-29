@@ -141,7 +141,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   probeMode: 'auto',
   accent: 'sky',
   theme: 'dark',
-  skin: 'cyber',
+  skin: 'glass',
   calmMotion: false,
   scanSpeed: 'fast',
   speedUnit: 'mbps',

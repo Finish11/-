@@ -51,12 +51,14 @@ export interface VideoQualityOptions {
   onProgress?: (step: VideoQualityStep, index: number, total: number) => void;
 }
 
-/** Встроенные образцы: один ролик в четырёх качествах. */
+/** Встроенные образцы: один ролик в шести качествах, вплоть до 4K. */
 const LADDER = [
   { label: '240p', src: 'vq/240p.mp4', kbps: 300 },
-  { label: '360p', src: 'vq/360p.mp4', kbps: 700 },
-  { label: '720p', src: 'vq/720p.mp4', kbps: 1600 },
-  { label: '1080p', src: 'vq/1080p.mp4', kbps: 3000 },
+  { label: '360p', src: 'vq/360p.mp4', kbps: 650 },
+  { label: '720p', src: 'vq/720p.mp4', kbps: 1400 },
+  { label: '1080p', src: 'vq/1080p.mp4', kbps: 2400 },
+  { label: '1440p', src: 'vq/1440p.mp4', kbps: 4200 },
+  { label: '2160p', src: 'vq/2160p.mp4', kbps: 7500 },
 ];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -258,6 +260,8 @@ export function videoQualityVerdict(result: VideoQualityResult | null): string {
   if (result.aborted) return 'Тест остановлен';
   if (!result.ok) return result.reason || 'Видео не пошло';
   const label = result.maxQuality;
+  if (label === '2160p') return 'Держит 4K — 2160p без остановок';
+  if (label === '1440p') return 'Держит 2K — 1440p без остановок';
   if (label === '1080p') return 'Держит 1080p — Full HD без остановок';
   if (label === '720p') return 'Держит 720p — HD без остановок';
   if (label === '480p') return 'Держит 480p — видео пойдёт, но без HD';

@@ -649,7 +649,7 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
         </div>
 
         <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-          Проигрываем встроенный образец в четырёх качествах — 240p, 360p, 720p, 1080p — и смотрим,
+          Проигрываем встроенный образец в шести качествах — от 240p до 4K — и смотрим,
           на какой ступени плеер ни разу не встал на подгрузку. Тест идёт с устройства и трафик
           не расходует.
         </p>

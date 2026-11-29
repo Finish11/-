@@ -55,8 +55,12 @@ export interface VideoQualityOptions {
   onProgress?: (step: VideoQualityStep, index: number, total: number) => void;
 }
 
-/** Публичный многоступенчатый HLS-поток (Big Buck Bunny, несколько битрейтов). */
-const TEST_STREAM = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+/** Публичные многоступенчатые HLS-потоки: берём первый доступный. */
+const TEST_STREAMS = [
+  'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+  'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8',
+  'https://bitdash-a.akamaihd.net/content/MI201109210084_1/m3u8s/f08e80da-bf1d-4e3d-8899-f0f6155f6efa.m3u8',
+];
 
 /** Какие высоты проверяем и в каком порядке. */
 const TARGET_HEIGHTS = [240, 360, 480, 720, 1080];
@@ -115,23 +119,41 @@ export async function runVideoQualityTest(
     const instance = new Hls({ enableWorker: true, lowLatencyMode: false, backBufferLength: 30 });
     hls = instance as unknown as { destroy?: () => void; currentLevel?: number };
 
-    const manifest = new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Поток не отдал список качеств за 15 с')), 15000);
-      instance.on(Hls.Events.MANIFEST_PARSED, () => {
-        clearTimeout(timer);
-        resolve();
-      });
-      instance.on(Hls.Events.ERROR, (_event: unknown, data: { fatal?: boolean; details?: string }) => {
-        if (data?.fatal) {
-          clearTimeout(timer);
-          reject(new Error(`Поток не открылся: ${data.details || 'ошибка загрузки'}`));
-        }
-      });
-    });
-
-    instance.loadSource(TEST_STREAM);
     instance.attachMedia(video);
-    await manifest;
+
+    // Пробуем потоки по очереди: один недоступный хост не должен ломать замер.
+    let loadedStream = '';
+    let lastError = '';
+    for (const stream of TEST_STREAMS) {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('список качеств не пришёл за 12 с')), 12000);
+          const onParsed = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+          const onError = (_event: unknown, data: { fatal?: boolean; details?: string }) => {
+            if (data?.fatal) {
+              clearTimeout(timer);
+              reject(new Error(data.details || 'ошибка загрузки'));
+            }
+          };
+          instance.on(Hls.Events.MANIFEST_PARSED, onParsed);
+          instance.on(Hls.Events.ERROR, onError);
+          instance.loadSource(stream);
+        });
+        loadedStream = stream;
+        break;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+      }
+    }
+    if (!loadedStream) {
+      return finish({
+        ok: false,
+        reason: `Ни один тестовый поток не открылся: ${lastError || 'нет ответа'}`,
+      });
+    }
     if (signal?.aborted) return finish({ aborted: true, reason: 'Остановлено' });
 
     const levels: Array<{ index: number; height: number; bitrate: number }> = (

@@ -923,27 +923,28 @@ html:not(.light)[data-skin='glass'] {
   --shadow-3: 0 36px 80px -34px rgba(0, 0, 0, 0.92);
 }
 
-/* Настоящее матовое стекло: размытие только на крупных карточках (rounded-3xl),
-   чтобы не грузить WebView десятками blur-слоёв. */
+/* Стекло БЕЗ backdrop-filter: в WebView размытие на десятках карточек —
+   главный источник просадок и «лагает после нажатия». Тот же вид даём
+   слоями градиента и подсветкой кромки: стоит почти ничего. */
 html[data-skin='glass'] .rounded-3xl {
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
   border-radius: 26px;
-}
-html[data-skin='glass'] .rounded-2xl {
-  backdrop-filter: blur(10px) saturate(140%);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
-}
-/* Верхняя подсветка кромки: стекло читается как физическая панель. */
-html[data-skin='glass'] .rounded-3xl {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.06),
+    rgba(255, 255, 255, 0.02) 40%,
+    rgba(255, 255, 255, 0) 100%
+  );
   box-shadow: inset 0 1px 0 var(--inset-hi), var(--shadow-2);
 }
-/* Фон под стеклом: мягкое цветное пятно вместо плоского чёрного. */
+html[data-skin='glass'] .rounded-2xl {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+/* Фон под стеклом: один мягкий градиент, без background-attachment: fixed
+   (он заставляет перерисовывать фон при каждом скролле). */
 html:not(.light)[data-skin='glass'] body {
   background-image:
-    radial-gradient(1200px 600px at 15% -10%, rgb(var(--accent) / 0.16), transparent 60%),
-    radial-gradient(900px 500px at 110% 10%, rgb(var(--violet) / 0.14), transparent 55%);
-  background-attachment: fixed;
+    radial-gradient(900px 420px at 12% -8%, rgb(var(--accent) / 0.14), transparent 60%),
+    radial-gradient(700px 380px at 105% 6%, rgb(var(--violet) / 0.1), transparent 55%);
 }
 /* Светлая стеклянная тема: те же принципы, но светлое стекло. */
 html.light[data-skin='glass'] {
@@ -958,13 +959,23 @@ html.light[data-skin='glass'] {
 }
 html.light[data-skin='glass'] body {
   background-image:
-    radial-gradient(1100px 560px at 10% -10%, rgb(var(--accent) / 0.18), transparent 60%),
-    radial-gradient(820px 460px at 110% 10%, rgb(var(--violet) / 0.12), transparent 55%);
-  background-attachment: fixed;
+    radial-gradient(900px 420px at 10% -8%, rgb(var(--accent) / 0.16), transparent 60%),
+    radial-gradient(700px 380px at 105% 6%, rgb(var(--violet) / 0.1), transparent 55%);
 }
 
 /* linear — строгий минимализм: почти чёрный фон, плоские поверхности,
-   тонкие линии, тени почти отсутствуют. */
+   тонкие линии, тени почти отсутствуют. Радиусы меньше — это видно сразу. */
+html[data-skin='linear'] .rounded-3xl { border-radius: 14px; }
+html[data-skin='linear'] .rounded-2xl { border-radius: 10px; }
+html[data-skin='aurora'] .rounded-3xl { border-radius: 22px; }
+html[data-skin='aurora'] .rounded-3xl {
+  background-image: linear-gradient(
+    160deg,
+    rgb(var(--violet) / 0.12),
+    rgb(var(--accent) / 0.06) 55%,
+    transparent 100%
+  );
+}
 html:not(.light)[data-skin='linear'] {
   --bg: #08090b;
   --bg-elevated: #0c0d10;

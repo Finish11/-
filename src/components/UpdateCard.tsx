@@ -370,9 +370,9 @@ export const UpdateCard: React.FC<UpdateCardProps> = ({ showToast }) => {
               style={{ background: 'var(--surface-2)' }}
             >
               <div
-                className="h-full rounded-full transition-all duration-500"
+                className="h-full w-full origin-left rounded-full transition-transform duration-500"
                 style={{
-                  width: `${phase === 'downloading' ? progress : 100}%`,
+                  transform: `scaleX(${(phase === 'downloading' ? progress : 100) / 100})`,
                   background: 'linear-gradient(90deg, rgb(var(--accent)), rgb(var(--success)))',
                 }}
               />

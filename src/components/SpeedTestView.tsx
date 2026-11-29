@@ -788,11 +788,12 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
         </div>
 
         <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-          Проигрываем настоящее видео на YouTube и смотрим, на какой ступени плеер ни разу не встал на подгрузку:
-          144p → 1080p. Это честнее расчёта по скорости канала — учитывает и потери, и поведение CDN.
+          Проигрываем встроенный образец в четырёх качествах — 240p, 360p, 720p, 1080p — и смотрим,
+          на какой ступени плеер ни разу не встал на подгрузку. Тест идёт с устройства и трафик
+          не расходует.
         </p>
 
-        {!vqConsent && (
+        {false && !vqConsent && (
           <div className="rounded-2xl border p-3 flex items-start gap-2" style={{ borderColor: 'rgb(var(--warning) / 0.45)', background: 'rgb(var(--warning) / 0.08)' }}>
             <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'rgb(var(--warning))' }} />
             <div className="text-[11px] leading-relaxed" style={{ color: 'var(--text-dim)' }}>
@@ -811,7 +812,7 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
 
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" size="sm" loading={vqBusy} icon={<Play className="w-3.5 h-3.5" />} onClick={() => void startVideoQuality()}>
-            {vqBusy ? 'Идёт тест…' : vqConsent ? (vqResult ? 'Повторить тест видео' : 'Запустить тест видео') : 'Понятно, запустить'}
+            {vqBusy ? 'Идёт тест…' : vqResult ? 'Повторить тест видео' : 'Запустить тест видео'}
           </Button>
           {vqBusy && (
             <Button variant="outline" size="sm" icon={<Square className="w-3.5 h-3.5" />} onClick={() => vqAbortRef.current?.abort()}>

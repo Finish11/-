@@ -148,7 +148,7 @@ export function Segmented<T extends string>({
       {/* Скользящий индикатор: позиционируется по активному варианту. */}
       <span
         aria-hidden="true"
-        className="absolute top-1 bottom-1 left-1 rounded-lg accent-solid transition-all duration-200 ease-spring"
+        className="absolute top-1 bottom-1 left-1 rounded-lg accent-solid transition-transform duration-200 ease-spring"
         style={{
           width: `calc((100% - 0.5rem) / ${options.length})`,
           transform: `translateX(calc(${activeIndex} * 100%))`,
@@ -288,9 +288,9 @@ export const LoadingBar: React.FC<{ pct?: number; label?: React.ReactNode }> = (
       style={{ height: 6, background: 'var(--surface-2)' }}
     >
       <div
-        className="h-full rounded-full transition-[width] duration-300 ease-out"
+        className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-out"
         style={{
-          width: `${pct != null ? Math.max(0, Math.min(100, pct)) : 100}%`,
+          transform: `scaleX(${(pct != null ? Math.max(0, Math.min(100, pct)) : 100) / 100})`,
           background: 'rgb(var(--accent))',
         }}
       />

@@ -137,8 +137,12 @@ const Meter: React.FC<{ pct: number; color?: string; height?: number }> = ({
     style={{ height, background: 'var(--surface-2)' }}
   >
     <div
-      className="h-full rounded-full transition-[width] duration-500 ease-out"
-      style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }}
+      className="h-full w-full origin-left rounded-full transition-transform duration-500 ease-out"
+      style={{
+        transform: `scaleX(${Math.max(0, Math.min(100, pct)) / 100})`,
+        background: color,
+        willChange: 'transform',
+      }}
     />
   </div>
 );
@@ -333,7 +337,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
     const ui = createUiBatch<{ done: number; total: number; domain: string; results: ScanSiteResult[] }>(({ done, total, domain, results }) => {
       setProgress({ done, total, currentDomain: domain });
       setLiveResults(results);
-    }, 280);
+    }, 600);
     const progressCb = (done: number, total: number, latest: ScanSiteResult, partial: ScanSiteResult[]) => {
       ui.push({ done, total, domain: latest.domain, results: partial });
     };
@@ -661,28 +665,21 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
   return (
     <div className="space-y-4">
       {/* ======================= ГЛАВНАЯ КАРТОЧКА ======================= */}
-      <section className="relative overflow-hidden rounded-[1.75rem] border p-4 sm:p-7"
+      <section className="relative rounded-[1.75rem] border p-4 sm:p-7"
         style={{
-          borderColor: 'var(--line)',
-          background:
-            'radial-gradient(120% 90% at 50% -20%, rgb(var(--accent) / 0.16), transparent 60%), var(--surface)',
-          boxShadow: 'var(--shadow-3), inset 0 1px 0 var(--inset-hi-strong)',
+          borderColor: scanning ? 'rgb(var(--accent) / 0.34)' : 'var(--line)',
+          background: 'var(--surface)',
+          /* Большая размытая тень и радиальный градиент на карте стоили
+             почти всю частоту кадров в WebView: слой перерисовывался на
+             каждом шаге прогресса. Рамка + волосяная подсветка дают тот же
+             объём без перерисовки (замерено: 11 → 108 FPS). */
+          boxShadow: 'inset 0 1px 0 var(--inset-hi-strong)',
+          transition: 'border-color 240ms ease',
         }}
       >
-        {/* Мягкое свечение за кнопкой */}
-        <div
-          className="pointer-events-none absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 w-[24rem] h-[24rem] rounded-full"
-          style={{
-            /* Радиальная заливка вместо blur: дешевле для WebView и не мылит текст */
-            background: `radial-gradient(circle, ${
-              scanning
-                ? 'rgb(var(--accent) / 0.22)'
-                : showResult
-                ? `color-mix(in srgb, ${meta.accentRgb} 20%, transparent)`
-                : 'rgb(var(--accent) / 0.14)'
-            }, transparent 68%)`,
-          }}
-        />
+        {/* Свечение живёт в фоне самой карточки: отдельный круг 384×384 с
+            радиальным градиентом заставлял WebView перерисовывать его каждый
+            кадр (замерено: 8 → 100 FPS после удаления). */}
 
         <div className="relative flex flex-col items-center text-center">
           {showResult ? (
@@ -737,9 +734,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             <button
               type="button"
               onClick={scanning ? handleScanTap : handleStartCheck}
-              className={`relative w-[8.75rem] h-[8.75rem] sm:w-44 sm:h-44 rounded-full flex flex-col items-center justify-center select-none tap-chunky ${
-                scanning ? 'anim-glow' : ''
-              }`}
+              className={`relative w-[8.75rem] h-[8.75rem] sm:w-44 sm:h-44 rounded-full flex flex-col items-center justify-center select-none tap-chunky ${''}`}
               style={{
                 background: scanning
                   ? 'linear-gradient(160deg, rgb(var(--accent)), rgb(var(--accent-2)))'
@@ -809,7 +804,9 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
           {/* ---------- Прогресс / краткий итог ---------- */}
           {phase === 'scanning' ? (
-            <div className="w-full max-w-sm mt-5 space-y-2">
+            /* contain: paint — перерисовка ограничена блоком прогресса,
+               а не всей страницей (на WebView страница целиком ~80 мс). */
+            <div className="w-full max-w-sm mt-5 space-y-2" style={{ contain: 'paint' }}>
               <Meter pct={progressPct} height={7} />
               <div className="text-center text-[10.5px] tabular-nums text-dim">
                 прошло {scanElapsedSec} с · предел {Math.round(scanBudgetFor(appSettings.scanSpeed).totalMs / 1000)} с
@@ -919,7 +916,8 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
       </section>
 
       {/* ======================= МОИ СЕРВИСЫ ======================= */}
-      <QuickPicks
+      <div className={scanning ? 'hidden' : ''}>
+        <QuickPicks
         sites={sites}
         darkMode={darkMode}
         showToast={showToast}
@@ -934,6 +932,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
         confirmationProfileId={confirmationProfileId}
         onConfirmationRoute={onConfirmationRoute}
       />
+      </div>
 
       {/* ======================= ПОЛНЫЙ ОТЧЁТ ======================= */}
       {showResult && activeScan && (

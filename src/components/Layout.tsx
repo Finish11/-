@@ -416,7 +416,7 @@ export const Layout: React.FC<LayoutProps> = ({
               Колонки без gap и без inner-padding — width/100% совпадает. */}
           <span
             aria-hidden="true"
-            className="absolute top-1.5 bottom-1.5 left-0 rounded-xl transition-all duration-300 ease-spring"
+            className="absolute top-1.5 bottom-1.5 left-0 rounded-xl transition-transform duration-300 ease-spring"
             style={{
               width: `${100 / navItems.length}%`,
               transform: `translateX(calc(${navItems.findIndex((i) => i.id === activeTab)} * 100%))`,

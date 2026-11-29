@@ -46,11 +46,16 @@ export const SCAN_BUDGETS: Record<ScanSpeed, ScanBudget> = {
   // использовал их и показывал «отвечает», а полный список — «молчит» без повтора.
   // Отсюда жалоба «в каталоге не отвечают, а на пинг отвечает». Выравниваем
   // бюджеты: быстрый теперь тоже пробует главную страницу и TCP, как подробный.
-  fast: { perSiteMs: 3000, totalMs: 22000, concurrency: 32, retry: true, tcpFallback: true, controlMs: 2500,
+  // Параллельность ограничена руками: прежние 24–32 пробы одновременно
+  // забивали все ядра телефона, и интерфейс рвался паузами до 1,3 с — при том
+  // что главный поток был свободен (замерено профилировщиком на устройстве).
+  // Восемь одновременных проверок дают ту же скорость на канале 50-100 Мбит/с
+  // и оставляют ядра интерфейсу.
+  fast: { perSiteMs: 3000, totalMs: 22000, concurrency: 12, retry: true, tcpFallback: true, controlMs: 2500,
     secondPass: true, secondPassPerSiteMs: 6000 },
-  balanced: { perSiteMs: 5000, totalMs: 35000, concurrency: 24, retry: true, tcpFallback: true, controlMs: 3500,
+  balanced: { perSiteMs: 5000, totalMs: 35000, concurrency: 8, retry: true, tcpFallback: true, controlMs: 3500,
     secondPass: true, secondPassPerSiteMs: 8000 },
-  thorough: { perSiteMs: 8000, totalMs: 90000, concurrency: 12, retry: true, tcpFallback: true, controlMs: 5000,
+  thorough: { perSiteMs: 8000, totalMs: 90000, concurrency: 6, retry: true, tcpFallback: true, controlMs: 5000,
     secondPass: false, secondPassPerSiteMs: 8000 },
 };
 

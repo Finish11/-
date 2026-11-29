@@ -1,6 +1,6 @@
 import type { ScanSiteResult, Site } from '../types';
 import { isNativeApp, mapLimit } from './nativeBridge';
-import { probeControl, probeSiteResilient, type ProbeOptions } from './siteProbe';
+import { probeControl, probeSiteResilient, probeResultFromNative, type ProbeOptions } from './siteProbe';
 import { siteResultFromProbe } from './siteMeasurement';
 import { applyServiceAccessPolicy, type ServiceAccessContext } from './serviceAccess';
 import { orderSitesForScan } from './scanScheduler';

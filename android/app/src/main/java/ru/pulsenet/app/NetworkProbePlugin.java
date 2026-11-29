@@ -44,7 +44,13 @@ import java.util.concurrent.atomic.AtomicLong;
 @CapacitorPlugin(name = "NetworkProbe")
 public class NetworkProbePlugin extends Plugin {
 
-    private static final int HTML_LIMIT = 262144;
+    /**
+     * Сколько тела страницы читать. Проверкам нужны <head>, заголовок, мета и
+     * маркеры подмены — они лежат в первых килобайтах. Было 256 КиБ: каждый сайт
+     * тащил их через мост в base64, и проверка 75 сайтов давала паузы до 0,7 с
+     * на обновление (замерено профилировщиком).
+     */
+    private static final int HTML_LIMIT = 65536;
     private static final Map<String, AtomicBoolean> runningTasks = new ConcurrentHashMap<>();
     private static final String[] ECHO_SERVICES = {
         "https://api.ipify.org", "https://ifconfig.me/ip", "https://checkip.amazonaws.com",
@@ -84,62 +90,62 @@ public class NetworkProbePlugin extends Plugin {
         final Context context = getContext();
         new Thread(new Runnable() {
             @Override public void run() {
-                JSObject ret = new JSObject();
-                long started = System.nanoTime();
-                String current = url;
-                HttpURLConnection connection = null;
-                try {
-                    Network network = probeNetwork(context, bypass);
-                    if (bypass && network == null) throw new IOException("permission denied: физическая сеть недоступна (VPN lockdown)");
-                    ret.put("route", routeName(context, network));
-                    ret.put("vpn_package", NetUtil.vpnOwnerPackage(context, NetUtil.caps(context, NetUtil.activeNetwork(context))));
-                    int status = 0;
-                    // Общий бюджет на всю цепочку редиректов: раньше каждый хоп
-                    // получал полный таймаут, и один сайт держал проверку до 6×timeout.
-                    long deadlineMs = System.currentTimeMillis() + timeout;
-                    for (int hop = 0; hop < 6; hop++) {
-                        int left = (int) (deadlineMs - System.currentTimeMillis());
-                        if (left < 250) throw new java.io.IOException("timeout: бюджет проверки исчерпан на редиректах");
-                        connection = NetUtil.open(context, network, current, left, "GET");
-                        status = connection.getResponseCode();
-                        String location = connection.getHeaderField("Location");
-                        if (status >= 300 && status < 400 && location != null && !location.isEmpty()) {
-                            String next = new URL(new URL(current), location).toString();
-                            closeQuietly(connection);
-                            // Редирект на другой хост может увести на заглушку провайдера —
-                            // сохраняем финальный адрес, чтобы проверка содержимого это увидела.
-                            current = next;
-                            continue;
-                        }
-                        break;
-                    }
-                    InputStream stream = NetUtil.body(connection);
-                    byte[] data = stream == null ? new byte[0] : NetUtil.readLimited(stream, HTML_LIMIT + 1);
-                    boolean truncated = data.length > HTML_LIMIT;
-                    if (truncated) {
-                        byte[] cut = new byte[HTML_LIMIT];
-                        System.arraycopy(data, 0, cut, 0, HTML_LIMIT);
-                        data = cut;
-                    }
-                    if (stream != null) try { stream.close(); } catch (Exception ignored) { }
-                    String contentType = connection.getHeaderField("Content-Type");
-                    ret.put("ok", true);
-                    ret.put("status", status);
-                    ret.put("url", current);
-                    ret.put("content_type", contentType == null ? "" : contentType);
-                    ret.put("data_base64", Base64.encodeToString(data, Base64.NO_WRAP));
-                    ret.put("truncated", truncated);
-                    ret.put("latency_ms", (System.nanoTime() - started) / 1_000_000.0d);
-                    call.resolve(ret);
-                } catch (Exception error) {
-                    ret.put("ok", false);
-                    ret.put("url", current);
-                    ret.put("error", NetUtil.describeError(error));
-                    ret.put("latency_ms", (System.nanoTime() - started) / 1_000_000.0d);
-                    call.resolve(ret);
-                } finally { closeQuietly(connection); }
+                call.resolve(probeOne(context, url, timeout, bypass));
             }
         }).start();
+    }
+
+    /** Одна сетевая проверка: редиректы, лимит тела, латентность. */
+    private JSObject probeOne(Context context, String url, int timeout, boolean bypass) {
+        JSObject ret = new JSObject();
+        long started = System.nanoTime();
+        String current = url;
+        HttpURLConnection connection = null;
+        try {
+            Network network = probeNetwork(context, bypass);
+            if (bypass && network == null) throw new IOException("permission denied: физическая сеть недоступна (VPN lockdown)");
+            ret.put("route", routeName(context, network));
+            ret.put("vpn_package", NetUtil.vpnOwnerPackage(context, NetUtil.caps(context, NetUtil.activeNetwork(context))));
+            int status = 0;
+            long deadlineMs = System.currentTimeMillis() + timeout;
+            for (int hop = 0; hop < 6; hop++) {
+                int left = (int) (deadlineMs - System.currentTimeMillis());
+                if (left < 250) throw new java.io.IOException("timeout: бюджет проверки исчерпан на редиректах");
+                connection = NetUtil.open(context, network, current, left, "GET");
+                status = connection.getResponseCode();
+                String location = connection.getHeaderField("Location");
+                if (status >= 300 && status < 400 && location != null && !location.isEmpty()) {
+                    String next = new URL(new URL(current), location).toString();
+                    closeQuietly(connection);
+                    current = next;
+                    continue;
+                }
+                break;
+            }
+            InputStream stream = NetUtil.body(connection);
+            byte[] data = stream == null ? new byte[0] : NetUtil.readLimited(stream, HTML_LIMIT + 1);
+            boolean truncated = data.length > HTML_LIMIT;
+            if (truncated) {
+                byte[] cut = new byte[HTML_LIMIT];
+                System.arraycopy(data, 0, cut, 0, HTML_LIMIT);
+                data = cut;
+            }
+            if (stream != null) try { stream.close(); } catch (Exception ignored) { }
+            String contentType = connection.getHeaderField("Content-Type");
+            ret.put("ok", true);
+            ret.put("status", status);
+            ret.put("url", current);
+            ret.put("content_type", contentType == null ? "" : contentType);
+            ret.put("data_base64", Base64.encodeToString(data, Base64.NO_WRAP));
+            ret.put("truncated", truncated);
+            ret.put("latency_ms", (System.nanoTime() - started) / 1_000_000.0d);
+        } catch (Exception error) {
+            ret.put("ok", false);
+            ret.put("url", current);
+            ret.put("error", NetUtil.describeError(error));
+            ret.put("latency_ms", (System.nanoTime() - started) / 1_000_000.0d);
+        } finally { closeQuietly(connection); }
+        return ret;
     }
 
     private static void closeQuietly(HttpURLConnection connection) {

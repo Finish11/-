@@ -79,6 +79,21 @@ export async function probeSite(url: string, options: ProbeOptions = {}): Promis
   // Страховка на стороне JS: если нативный поток завис (бывает на DNS), проверка
   // всё равно закончится вовремя. Поздний ответ просто отбрасывается.
   const res = await raceTimeout((options.nativeHttp || httpProbe)(url, timeoutMs), timeoutMs + 400);
+  return probeResultFromNative(url, res, verifyContent, started);
+}
+
+/**
+ * Разбор ответа нативной пробы в вердикт.
+ *
+ * Вынесено отдельной функцией, чтобы пакетная проверка (один вызов моста на
+ * пачку сайтов) давала ровно тот же вердикт, что и одиночная.
+ */
+export function probeResultFromNative(
+  url: string,
+  res: NativeHttpProbe,
+  verifyContent: boolean,
+  startedAt: number
+): SiteProbeResult {
   if (!res.ok || res.status == null) {
     const err = { ...classifyError(res.error || 'нет ответа'), latencyMs: null as number | null, networkStatus: 'blocked' as const, probeUrl: url };
     appLog.warn('site', `probe fail ${url} → ${err.reason}`, res.error || '');
@@ -87,10 +102,10 @@ export async function probeSite(url: string, options: ProbeOptions = {}): Promis
   try {
     const bytes = Uint8Array.from(atob(res.data_base64 || ''), (char) => char.charCodeAt(0));
     const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-    const ms = Math.round(res.latency_ms ?? performance.now() - started), finalUrl = res.url || url;
+    const ms = Math.round(res.latency_ms ?? performance.now() - startedAt), finalUrl = res.url || url;
     const content = verifyContent ? assessSiteContent(finalUrl, text, res.status, res.content_type || '') : null;
     const base = { latencyMs: ms, httpStatus: res.status, probeUrl: finalUrl,
-      detail: `${finalUrl !== url ? `редирект на ${finalUrl.slice(0, 100)} · ` : ''}${res.truncated ? 'прочитаны первые 256 KiB' : 'ответ прочитан'}` };
+      detail: `${finalUrl !== url ? `редирект на ${finalUrl.slice(0, 100)} · ` : ''}${res.truncated ? 'прочитаны первые 64 КиБ' : 'ответ прочитан'}` };
     if (content && !content.own) {
       const out = { ...base, verdict: content.intercepted ? 'intercepted' as const : 'blocked' as const,
         networkStatus: content.intercepted ? 'blocked' as const : webSpeed(ms), proof: 'opaque' as const,

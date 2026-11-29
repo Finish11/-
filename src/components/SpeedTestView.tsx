@@ -420,8 +420,13 @@ export const SpeedTestView: React.FC<SpeedTestViewProps> = ({ connection, profil
         <div className="mt-2 text-center text-[10.5px] leading-snug" style={{ color: 'var(--text-muted)' }}>
           {running ? progress.message
             : result && !result.ok
-              ? 'Проверьте соединение: замеры по одной точке. Можно выбрать другую точку вручную и повторить'
-              : `Трафик замера: до ~${Math.round((lite ? SPEED_TRAFFIC.lite : SPEED_TRAFFIC.full).download / 1024 / 1024)} МБ вниз и ~${Math.round((lite ? SPEED_TRAFFIC.lite : SPEED_TRAFFIC.full).upload / 1024 / 1024)} МБ вверх`}
+              ? 'Не удалось измерить: проверьте соединение'
+              : result && result.ok
+                ? <span className="font-semibold" style={{ color: 'var(--text)' }}>
+                    Итог: {result.download.mbps.toFixed(1)} ↓ · {result.upload.mbps.toFixed(1)} ↑
+                    {result.pingMs != null ? ` · ${Math.round(result.pingMs)} мс` : ''}
+                  </span>
+                : `≈${Math.round((lite ? SPEED_TRAFFIC.lite : SPEED_TRAFFIC.full).download / 1024 / 1024)} МБ трафика за замер`}
         </div>
 
         <SpeedTrace points={trace} unit={unit} />

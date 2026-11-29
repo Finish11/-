@@ -750,6 +750,12 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
   }, [profiles]);
 
   const vpnOn = Boolean(connection?.vpn_detected && connection.vpn_source === 'system');
+  // Какой узел из подписки сейчас включён: сравниваем внешний IP с адресами узлов
+  // (так делают v2rayNG/NekoBox — по факту выхода, а не по настройке в клиенте).
+  const activeNodeId = useMemo(
+    () => (vpnOn ? suggestActiveNode(profiles, { vpnPackage: connection?.vpn_package, exitIp: connection?.ip })?.profile?.id ?? null : null),
+    [vpnOn, profiles, connection?.vpn_package, connection?.ip],
+  );
   const vpnKnown = connection?.vpn_source === 'system';
 
   return (
@@ -1256,18 +1262,27 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
             </Button>
           </div>
           {connection?.vpn_detected && (
-            <Notice tone="info" icon={<Info className="w-4 h-4" />}>
-              Включён VPN, поэтому проверка узлов идёт через физическую сеть в обход туннеля — иначе TCP
-              принимал бы сам VPN-клиент и все серверы показывали одинаковые миллисекунды. Если система
-              запрещает прямой доступ, число не выдумывается: выключите VPN и повторите.
-            </Notice>
+            <details className="rounded-xl border px-3 py-2" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+              <summary className="text-[11px] font-semibold cursor-pointer" style={{ color: 'var(--text-dim)' }}>
+                VPN включён: узлы проверяются мимо туннеля
+              </summary>
+              <p className="mt-1.5 text-[10.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                Проверка идёт через физическую сеть — иначе TCP принимал бы сам VPN-клиент и все узлы показывали
+                одинаковые миллисекунды. Если система запрещает прямой доступ, число не выдумывается: выключите VPN
+                и повторите.
+              </p>
+            </details>
           )}
           {connection?.split_tunnel && (
-            <Notice tone="warn" icon={<Info className="w-4 h-4" />}>
-              VPN включён, но Android пускает трафик «ПульсСети» мимо туннеля (раздельный туннель в клиенте).
-              Проверки сайтов и скорости в таком режиме показывают обычный интернет. Добавьте приложение
-              в проксируемые в настройках VPN-клиента.
-            </Notice>
+            <details className="rounded-xl border px-3 py-2" style={{ borderColor: 'rgb(var(--warning) / 0.35)', background: 'var(--surface)' }}>
+              <summary className="text-[11px] font-semibold cursor-pointer" style={{ color: 'rgb(var(--warning))' }}>
+                Раздельный туннель: «ПульсСети» идёт мимо VPN
+              </summary>
+              <p className="mt-1.5 text-[10.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                Android пускает трафик приложения мимо туннеля, поэтому проверки показывают обычный интернет.
+                Добавьте «ПульсСети» в проксируемые приложения в настройках VPN-клиента.
+              </p>
+            </details>
           )}
           {isNativeApp() && (
             <div className="rounded-2xl border p-3 space-y-2" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
@@ -1275,8 +1290,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="text-[12.5px] font-bold leading-tight">Реальная задержка подключения</div>
                   <div className="text-[10.5px] text-muted leading-snug mt-0.5">
-                    HTTP 204 через активное подключение, медиана прогретых запросов — как real delay в v2rayNG и NekoBox.
-                    Проверяет весь путь, включая выход сервера, а не только открытый порт.
+                    HTTP 204 через активное подключение — как real delay в v2rayNG и NekoBox.
                   </div>
                 </div>
                 <Button variant="soft" size="sm" loading={realDelayBusy} icon={<Zap className="w-3.5 h-3.5" />} onClick={() => void handleRealDelay()}>
@@ -1355,25 +1369,48 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                               size={28}
                             />
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5 flex-wrap">
+                              {/* Название занимает всю ширину строки: раньше его сжимал бейдж
+                                  статуса шириной до 58%, и в списке оставался обрывок «Нидер…». */}
+                              <div className="flex items-center gap-1.5 min-w-0">
                                 <ExpandableText
                                   text={stripLeadingFlag(p.name)}
-                                  className="text-[12.5px] font-semibold flex-1 leading-snug"
+                                  className="text-[12.5px] font-semibold flex-1 min-w-0 leading-snug"
                                 />
+                                {p.id === activeNodeId && (
+                                  <span
+                                    className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full shrink-0 inline-flex items-center gap-1"
+                                    style={{ background: 'rgb(var(--accent) / 0.18)', color: 'rgb(var(--accent))' }}
+                                    title="Совпадает с вашим внешним IP — этот узел, похоже, включён"
+                                  >
+                                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'rgb(var(--accent))' }} />
+                                    включён
+                                  </span>
+                                )}
                                 {Boolean(p.is_primary) && (
                                   <Star className="w-3 h-3 shrink-0" style={{ color: 'rgb(var(--accent))' }} />
                                 )}
                                 {Boolean(p.whitelist_bypass) && (
                                   <span
-                                    className="text-[9.5px] font-bold px-1 py-0.5 rounded"
+                                    className="text-[9.5px] font-bold px-1 py-0.5 rounded shrink-0"
                                     style={{ background: 'rgb(var(--success) / 0.15)', color: 'rgb(var(--success))' }}
                                   >
                                     RU
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[10.5px] text-muted font-mono truncate mt-0.5">
-                                {p.host}:{p.port} · {p.protocol}
+                              {/* Вторая строка: адрес и статус делят её поровну, ничего не наезжает. */}
+                              <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                                <span className="text-[10.5px] text-muted font-mono truncate min-w-0 flex-1">
+                                  {p.host}:{p.port} · {p.protocol}
+                                </span>
+                                <span
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 max-w-[52%] font-mono"
+                                  style={{ background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
+                                  title={nodeRealDelayLabel(p) || nodeLatencyLabel(p)}
+                                >
+                                  <StatusIcon status={p.status} className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">{nodeRealDelayLabel(p) || nodeLatencyLabel(p)}</span>
+                                </span>
                               </div>
                               {p.notes && (
                                 <div className="text-[9.5px] leading-snug mt-0.5 break-words" style={{ color: 'rgb(var(--warning))' }}>
@@ -1381,17 +1418,6 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                                 </div>
                               )}
                             </div>
-                            {/* Бейдж не должен съедать строку: прежний max-w 44% + truncate резал
-                                «старая проба · повторите» до «старая проба ...», а пользователь видел обрывок.
-                                Теперь бейдж шире и переносит текст, а не режет его. */}
-                            <span
-                              className="inline-flex min-w-0 max-w-[58%] flex-wrap items-center gap-1 text-[10.5px] font-bold px-1.5 py-1 rounded-md shrink-0 font-mono break-words"
-                              style={{ background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
-                              title={nodeRealDelayLabel(p) || nodeLatencyLabel(p)}
-                            >
-                              <StatusIcon status={p.status} className="w-3 h-3 shrink-0" />
-                              <span className="break-words whitespace-normal leading-tight">{nodeRealDelayLabel(p) || nodeLatencyLabel(p)}</span>
-                            </span>
                           </div>
 
                           <div className="flex items-center gap-0.5 mt-1.5 -ml-1.5">

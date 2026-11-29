@@ -40,7 +40,15 @@ type Phase =
 function extractHighlights(notes: string): string[] {
   return notes
     .split('\n')
-    .map((l) => l.replace(/^[-*•]\s*/, '').trim())
+    .map((l) => l
+      // Снимаем markdown: в описании релиза жирный текст приходит как «**…**»,
+      // и в карточке он показывался звёздочками.
+      .replace(/^[-*•]\s*/, '')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/__(.+?)__/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .trim())
     .filter(
       (l) =>
         l.length > 8 &&
@@ -301,7 +309,7 @@ export const UpdateCard: React.FC<UpdateCardProps> = ({ showToast }) => {
       : phase === 'installing'
       ? 'Установщик открыт'
       : info.version === info.currentVersion
-      ? `Доступна новая сборка ${info.version}`
+      ? `Свежая сборка ${info.version}`
       : `Доступно обновление ${info.version}`;
 
   const subtitle =
@@ -316,10 +324,16 @@ export const UpdateCard: React.FC<UpdateCardProps> = ({ showToast }) => {
       : phase === 'installing'
       ? 'Подтвердите обновление в системном окне.'
       : 'Новая версия собрана: свежие проверки и исправления.';
+  // Версия та же, изменилась только сборка — иначе строка «сейчас 1.11.32» рядом
+  // с «доступно 1.11.32» читается как поломка.
+  const sameVersion = info.version === info.currentVersion;
+  const versionLine = sameVersion
+    ? `номер версии тот же, файл новее · ${info.sizeMb} МБ`
+    : `сейчас ${info.currentVersion} · ${info.sizeMb} МБ`;
 
   return (
     <div
-      className="mb-3 rounded-2xl border p-3.5 relative overflow-hidden"
+      className="mb-3 rounded-2xl border p-3.5 relative overflow-hidden anim-drop"
       style={{ borderColor: 'rgb(var(--accent) / 0.35)', background: 'var(--surface)' }}
     >
       <div className="flex items-start gap-2.5">
@@ -345,7 +359,7 @@ export const UpdateCard: React.FC<UpdateCardProps> = ({ showToast }) => {
               className="text-[9.5px] font-mono px-1.5 py-0.5 rounded-md text-muted"
               style={{ background: 'var(--surface-2)' }}
             >
-              сейчас {info.currentVersion} · {info.sizeMb} МБ
+              {versionLine}
             </span>
           </div>
 

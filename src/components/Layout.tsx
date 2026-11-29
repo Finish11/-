@@ -80,6 +80,29 @@ export const Layout: React.FC<LayoutProps> = ({
   const [profileOpen, setProfileOpen] = useState(false);
   const [demoBanner, setDemoBanner] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Нижняя панель прячется при прокрутке вниз и возвращается при движении вверх —
+  // так экран не занят рамкой, а вкладки всегда под большим пальцем.
+  const [navHidden, setNavHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let accumulated = 0;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const delta = y - last;
+      last = y;
+      if (Math.abs(delta) < 6) return;
+      if (delta < 0) {
+        accumulated = 0;
+        if (navHidden) setNavHidden(false);
+        return;
+      }
+      accumulated += delta;
+      if (accumulated > 64 && y > 120 && !navHidden) setNavHidden(true);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [navHidden]);
+  useEffect(() => { setNavHidden(false); }, [activeTab]);
   const [editName, setEditName] = useState(user.name);
   const [editRegion, setEditRegion] = useState(user.region);
   const [editCarrier, setEditCarrier] = useState(user.carrier);
@@ -401,11 +424,12 @@ export const Layout: React.FC<LayoutProps> = ({
 
       {/* ==================== MOBILE TAB BAR ==================== */}
       <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t pb-safe"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t pb-safe transition-transform duration-300 ease-spring"
         style={{
           background: 'color-mix(in srgb, var(--bg) 92%, transparent)',
           borderColor: 'var(--line)',
           backdropFilter: 'blur(18px)',
+          transform: navHidden ? 'translateY(112%)' : 'translateY(0)',
         }}
       >
         {/* Шесть вкладок — шесть колонок: раньше сетка была на 5, и последняя

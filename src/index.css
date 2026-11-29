@@ -588,6 +588,18 @@ html.calm-motion .stagger-in > * {
 .anim-slide {
   animation: slidePill 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
+/* Плашка обновления: выезжает сверху с лёгким наклоном и пружиной на месте. */
+@keyframes dropIn {
+  0%   { opacity: 0; transform: translate3d(0, -22px, 0) scale(0.97); }
+  60%  { opacity: 1; transform: translate3d(0, 2px, 0) scale(1.004); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.anim-drop {
+  animation: dropIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-drop { animation-duration: 0.01ms; }
+}
 .anim-overlay {
   animation: overlayIn 0.2s ease-out both;
 }

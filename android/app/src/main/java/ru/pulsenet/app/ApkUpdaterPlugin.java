@@ -210,25 +210,17 @@ public class ApkUpdaterPlugin extends Plugin {
             }
             lastFileName = fileName;
 
-            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-            request.setTitle("ПульсСети");
-            request.setDescription("Загрузка обновления");
-            request.setMimeType("application/vnd.android.package-archive");
-            // Прогресс показываем внутри приложения, а не в шторке: раньше
-            // пользователь видел только «Загрузка завершена» в уведомлениях,
-            // а карточка обновления молчала.
-            request.setNotificationVisibility(
-                DownloadManager.Request.VISIBILITY_HIDDEN
-            );
-            request.setAllowedOverMetered(true);
-            request.setAllowedOverRoaming(true);
-            request.setDestinationInExternalFilesDir(
-                getContext(),
-                Environment.DIRECTORY_DOWNLOADS,
-                fileName
-            );
-
-            long id = downloadManager().enqueue(request);
+            // Прогресс показываем внутри приложения. Но VISIBILITY_HIDDEN (2)
+            // на новых Android отвергается: «Invalid value for visibility: 2».
+            // Поэтому на API 33+ ставим допустимое VISIBILITY_VISIBLE, а на
+            // старых версиях пробуем HIDDEN с откатом при ошибке.
+            boolean preferHidden = Build.VERSION.SDK_INT < 33;
+            long id;
+            try {
+                id = downloadManager().enqueue(buildDownloadRequest(url, fileName, preferHidden));
+            } catch (IllegalArgumentException visibilityError) {
+                id = downloadManager().enqueue(buildDownloadRequest(url, fileName, false));
+            }
 
             JSObject ret = new JSObject();
             ret.put("downloadId", id);
@@ -236,6 +228,31 @@ public class ApkUpdaterPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Не удалось начать загрузку: " + e.getMessage());
         }
+    }
+
+    /**
+     * Собирает запрос загрузки. Видимость уведомления выбирается вызывающим кодом:
+     * VISIBILITY_HIDDEN (2) на новых Android отвергается
+     * («Invalid value for visibility: 2»), поэтому нужен откат на VISIBLE.
+     */
+    private DownloadManager.Request buildDownloadRequest(String url, String fileName, boolean hidden) {
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+        request.setTitle("ПульсСети");
+        request.setDescription("Загрузка обновления");
+        request.setMimeType("application/vnd.android.package-archive");
+        request.setNotificationVisibility(
+            hidden
+                ? DownloadManager.Request.VISIBILITY_HIDDEN
+                : DownloadManager.Request.VISIBILITY_VISIBLE
+        );
+        request.setAllowedOverMetered(true);
+        request.setAllowedOverRoaming(true);
+        request.setDestinationInExternalFilesDir(
+            getContext(),
+            Environment.DIRECTORY_DOWNLOADS,
+            fileName
+        );
+        return request;
     }
 
     /**

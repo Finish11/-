@@ -107,6 +107,26 @@ const SpeedGauge: React.FC<{
             className="gauge-arc"
           />
         )}
+        {/* Деления по дуге, как в Ookla: короткие штрихи снаружи кольца,
+            каждое пятое — длиннее и ярче. */}
+        {Array.from({ length: 41 }, (_, i) => {
+          const t = i / 40;
+          const deg = startAngle + sweep * t;
+          const long = i % 5 === 0;
+          const a = polar(deg, radius + thickness / 2 + 5);
+          const b = polar(deg, radius + thickness / 2 + (long ? 13 : 9));
+          const passed = t <= fraction && !idle && !hasError;
+          return (
+            <line
+              key={`tick-${i}`}
+              x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+              stroke={passed ? 'rgb(var(--accent))' : 'var(--text-muted)'}
+              strokeOpacity={passed ? 0.9 : long ? 0.5 : 0.28}
+              strokeWidth={long ? 1.6 : 1}
+              strokeLinecap="round"
+            />
+          );
+        })}
         {/* Только крайние значения: три-четыре подписи на 360 px не читались. */}
         <text x={labelFirst.x} y={labelFirst.y} textAnchor="middle" dominantBaseline="middle"
           fontSize="10.5" fill="var(--text-muted)" className="tabular-nums">{formatGaugeTick(first.value, unit)}</text>
@@ -129,7 +149,12 @@ const SpeedGauge: React.FC<{
             type="button"
             onClick={onStart}
             className="grid place-items-center rounded-full text-[13px] font-extrabold uppercase tap"
-            style={{ width: 100, height: 100, letterSpacing: '0.02em', border: '2px solid rgb(var(--accent))', color: 'rgb(var(--accent))', background: 'var(--surface)' }}
+            style={{
+              width: 100, height: 100, letterSpacing: '0.02em',
+              border: 'none',
+              color: '#04140d',
+              background: 'linear-gradient(160deg, rgb(var(--accent)), rgb(var(--accent-2)))',
+            }}
           >
             Замерить
           </button>
@@ -148,7 +173,7 @@ const SpeedGauge: React.FC<{
           ) : (
             <>
               <div className="flex items-baseline justify-center gap-1.5 tabular-nums">
-                <span className="font-black leading-none" style={{ fontSize: 46, letterSpacing: '-0.035em', color: 'var(--text)' }}>
+                <span className="font-black leading-none" style={{ fontSize: 56, letterSpacing: '-0.045em', color: 'var(--text)' }}>
                   {shown == null ? '—' : formatSpeedIn(shown, unit)}
                 </span>
               </div>

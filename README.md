@@ -43,6 +43,24 @@
 - График «разрыва связи» (доля доступных сайтов РФ vs нейтральных), 5 сеяных замеров,
   раскрытие деталей по каждому замеру, заметки, переименование, удаление.
 
+**Скорость интернета**
+- Замер пинга/джиттера, скачивания и отдачи в стиле Ookla: дуговая шкала с неоновой
+  подсветкой, логарифмическая шкала до 1 Гбит/с, стрелка с плавной пружинной анимацией.
+- Источники: Cloudflare (`speed.cloudflare.com`) с автоматическим фолбэком на собственный
+  релей `/api/speedtest/*`, в демо-сборке — имитация реалистичной кривой.
+- История из 12 последних замеров хранится локально, вердикт и совет по каналу.
+
+**Качество видео (YouTube-подобное)**
+- Симуляция ABR-плеера: измерение канала, canvas-сцена 60 fps, автоматическое переключение
+  144p…2160p 4K по ширине полосы, буфер, дроп-кадры, ручной выбор качества.
+- Показывает, какое качество YouTube реально потянет канал.
+
+**Тема и акценты**
+- Светлая и тёмная темы + 5 акцентных цветов (циан, фиолет, изумруд, янтарь, роза),
+  мгновенное переключение, сохранение выбора, системная светлая тема для `prefers-color-scheme`.
+- Все цвета — семантические токены (`--accent`, `--surface`, …), компоненты не содержат
+  хардкод-цветов.
+
 **Платформенное**
 - Аутентификация: email+пароль (scrypt), cookie-сессия, демо-вход, регистрация.
 - SQLite (better-sqlite3) + WAL, сид-данные.
@@ -139,9 +157,11 @@ server/
   subscription.ts   парсеры подписок и ссылок (VLESS/VMess/Trojan/SS/Hysteria2/WG/Clash)
   vpnRoutes.ts      CRUD подписок и узлов, импорт, QR, пинг
 src/
-  App.tsx           загрузка бутстрапа, роутинг по вкладкам
+  App.tsx           загрузка бутстрапа, роутинг по вкладкам (вкладки не размонтируются)
   components/       Layout, ScannerView, SitesView, VpnMonitorView, IncidentsView,
-                    HistoryView, AuthView, Toast
+                    HistoryView, SpeedTestView, VideoQualityView, AuthView, Toast
+  lib/speedtest.ts  движок замера скорости (пинг → скачивание → отдача)
+  lib/theme.tsx     контекст темы и акцентов (localStorage, data-theme на <html>)
   lib/scanner.ts    пробники, диагностика вердикта, демо-симуляции
   lib/api.ts        apiFetch + цепочка токена (cookie → localStorage → bootstrap)
   types.ts          общие типы
@@ -164,6 +184,7 @@ GET/POST /api/vpn-profiles PATCH|DELETE /api/vpn-profiles/:id
 POST /api/vpn-profiles/import   POST /api/vpn-profiles/check-all
 GET  /api/vpn-profiles/:id/qr   POST /api/vpn-profiles/:id/ping
 GET/POST /api/incidents    PATCH|DELETE /api/incidents/:id  POST /api/incidents/:id/upvote
+POST /api/speedtest/ping   GET /api/speedtest/download   POST /api/speedtest/upload
 
 POST /api/network/inspect  — IP, страна, оператор, ASN, признаки VPN по эвристикам
 POST /api/net/probe        — серверный релей замера { url } → latency/status

@@ -39,6 +39,28 @@ function serializeSubscription(row: Record<string, unknown>, nodeCount: number) 
   };
 }
 
+/**
+ * Авто-выбор основного рабочего конфига: если текущий основной узел не в сети
+ * (или основного нет), назначаем основной с минимальной задержкой среди онлайн-узлов.
+ */
+export function autoSelectPrimary(db: any, userId: number) {
+  const rows = db
+    .prepare(`SELECT id, status, latency_ms, is_primary FROM vpn_profiles WHERE user_id = ? ORDER BY id ASC`)
+    .all(userId) as Array<{ id: number; status: string; latency_ms: number | null; is_primary: number }>;
+  const online = rows.filter((r) => r.status === 'online' && r.latency_ms != null);
+  const currentPrimary = rows.find((r) => Number(r.is_primary) === 1);
+  const primaryUsable =
+    currentPrimary && currentPrimary.status === 'online' && currentPrimary.latency_ms != null;
+  if (!primaryUsable && online.length > 0) {
+    const best = [...online].sort((a, b) => Number(a.latency_ms) - Number(b.latency_ms))[0];
+    const tx = db.transaction(() => {
+      db.prepare(`UPDATE vpn_profiles SET is_primary = 0 WHERE user_id = ?`).run(userId);
+      db.prepare(`UPDATE vpn_profiles SET is_primary = 1 WHERE id = ?`).run(best.id);
+    });
+    tx();
+  }
+}
+
 export function registerVpnRoutes(app: express.Express, requireAuth: express.RequestHandler) {
   // ---------- СПИСОК ПОДПИСОК ----------
   app.get('/api/vpn-subscriptions', requireAuth, (req: AuthedRequest, res) => {
@@ -266,6 +288,7 @@ export function registerVpnRoutes(app: express.Express, requireAuth: express.Req
         );
       });
       tx();
+      autoSelectPrimary(db, userId);
 
       const profiles = db
         .prepare(`SELECT * FROM vpn_profiles WHERE user_id = ? ORDER BY is_primary DESC, id ASC`)

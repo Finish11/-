@@ -20,12 +20,12 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
       {toasts.map((t) => {
         const styles =
           t.type === 'success'
-            ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100'
+            ? 'bg-success/95 border-success/40 text-success'
             : t.type === 'error'
-            ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
+            ? 'bg-danger/95 border-danger/40 text-danger'
             : t.type === 'warning'
-            ? 'bg-amber-950/95 border-amber-500/40 text-amber-100'
-            : 'bg-slate-900/95 border-sky-500/40 text-slate-100';
+            ? 'bg-warning/95 border-warning/40 text-warning'
+            : 'bg-surface/95 border-accent/40 text-primary';
 
         const Icon =
           t.type === 'success'

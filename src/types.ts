@@ -187,49 +187,49 @@ export const CATEGORY_META: Record<
   ru_whitelist: {
     label: '🇷🇺 Белый список РФ (Рунет)',
     shortLabel: 'Белый список РФ',
-    badgeColor: 'text-sky-400 bg-sky-500/10 border-sky-500/25',
+    badgeColor: 'text-accent bg-accent/10 border-accent/25',
     description:
       'Официальный перечень Минцифры: Госуслуги, Яндекс, ВК, MAX, маркетплейсы, банки, СМИ — работают даже при отключениях мобильного интернета',
   },
   global_infra: {
     label: '🌐 Глобальная сеть и CDN',
     shortLabel: 'Глобальные / CDN',
-    badgeColor: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25',
+    badgeColor: 'text-success bg-success/10 border-success/25',
     description:
       'Сайты, которые в РФ НЕ заблокированы: Google, Википедия, GitHub, Cloudflare, Steam. Если они лежат — включены белые списки или глушат сеть',
   },
   messengers: {
     label: '💬 Мессенджеры и звонки',
     shortLabel: 'Мессенджеры',
-    badgeColor: 'text-violet-400 bg-violet-500/10 border-violet-500/25',
+    badgeColor: 'text-accent-2 bg-accent-2/10 border-accent-2/25',
     description:
       'Telegram (ограничен), WhatsApp, Discord, Signal, Viber, Snapchat, Instagram, X — заблокированы или ограничены РКН',
   },
   media_social: {
     label: '🎬 Видео, соцсети и медиа',
     shortLabel: 'Видео и соцсети',
-    badgeColor: 'text-rose-400 bg-rose-500/10 border-rose-500/25',
+    badgeColor: 'text-danger bg-danger/10 border-danger/25',
     description:
       'YouTube (удалён из НСДИ 10.02.2026), GGC-кэш, Twitch, TikTok, Netflix, Spotify, Reddit, Roblox',
   },
   gaming_stores: {
     label: '🎮 Игры, сторы и облака',
     shortLabel: 'Игры и сторы',
-    badgeColor: 'text-amber-400 bg-amber-500/10 border-amber-500/25',
+    badgeColor: 'text-warning bg-warning/10 border-warning/25',
     description:
       'Steam, Epic Games, GOG, Xbox, App Store, Google Play — не заблокированы, ограничена только оплата',
   },
   dev_ai_vpn: {
     label: '🛠 IT, AI и VPN-ресурсы',
     shortLabel: 'IT / AI / VPN',
-    badgeColor: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/25',
+    badgeColor: 'text-accent bg-accent/10 border-accent/25',
     description:
       'ChatGPT, Proton, Tor, Mullvad, Speedtest, Notion — блокируются; GitHub, Docker, NPM, StackOverflow — нет',
   },
   custom: {
     label: '⭐ Пользовательские сайты',
     shortLabel: 'Мои сайты',
-    badgeColor: 'text-fuchsia-400 bg-fuchsia-500/10 border-fuchsia-500/25',
+    badgeColor: 'text-danger bg-danger/10 border-danger/25',
     description: 'Добавленные вами серверы, API и сайты для персональной проверки',
   },
 };

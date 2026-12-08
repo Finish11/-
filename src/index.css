@@ -2,49 +2,289 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   ПульсСети — дизайн-токены
+   Все цвета — семантические CSS-переменные. Компоненты используют
+   только их (bg-surface, text-primary, accent и т.д.), поэтому
+   тема переключается мгновенно и без рассинхрона.
+   ============================================================ */
+
 @layer base {
+  :root {
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Скругления */
+    --r-sm: 0.625rem;
+    --r-md: 0.875rem;
+    --r-lg: 1.125rem;
+    --r-xl: 1.5rem;
+
+    /* Тени */
+    --shadow-card: 0 1px 2px rgba(2, 6, 23, 0.35), 0 12px 32px -12px rgba(2, 6, 23, 0.55);
+    --shadow-pop: 0 24px 64px -16px rgba(2, 6, 23, 0.65);
+    --glow-accent: 0 0 0 1px rgb(var(--accent) / 0.35), 0 0 44px -6px rgb(var(--accent) / 0.45);
+
+    /* Скорости анимации */
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* ---------- ТЁМНАЯ (по умолчанию) ---------- */
+  :root,
+  [data-theme='dark'] {
+    --bg: 7 11 20;
+    --bg-soft: 10 15 26;
+    --surface: 15 22 38;
+    --surface-2: 20 29 48;
+    --surface-3: 27 38 61;
+    --elevated: 22 32 53;
+    --border: 255 255 255;
+    --border-alpha: 0.08;
+    --border-strong-alpha: 0.14;
+
+    --text: 237 242 250;
+    --text-2: 162 174 194;
+    --text-3: 108 120 143;
+
+    --accent: 34 211 238;
+    --accent-2: 59 130 246;
+    --accent-soft: 34 211 238;
+    --accent-contrast: 4 32 40;
+
+    --success: 52 211 153;
+    --warning: 251 191 36;
+    --danger: 251 113 133;
+
+    --glass: 15 22 38;
+    --glass-alpha: 0.62;
+    --glass-border: 255 255 255;
+    --glass-border-alpha: 0.09;
+    --blur: 22px;
+
+    --track: 255 255 255;
+    --track-alpha: 0.08;
+
+    --scrim: 2 6 16;
+    color-scheme: dark;
+  }
+
+  /* ---------- СВЕТЛАЯ ---------- */
+  [data-theme='light'] {
+    --bg: 244 246 251;
+    --bg-soft: 236 239 246;
+    --surface: 255 255 255;
+    --surface-2: 247 248 252;
+    --surface-3: 238 240 247;
+    --elevated: 255 255 255;
+    --border: 15 23 42;
+    --border-alpha: 0.09;
+    --border-strong-alpha: 0.16;
+
+    --text: 15 23 42;
+    --text-2: 71 85 105;
+    --text-3: 148 163 184;
+
+    --accent: 8 145 178;
+    --accent-2: 37 99 235;
+    --accent-soft: 8 145 178;
+    --accent-contrast: 255 255 255;
+
+    --success: 5 150 105;
+    --warning: 217 119 6;
+    --danger: 225 29 72;
+
+    --glass: 255 255 255;
+    --glass-alpha: 0.78;
+    --glass-border: 15 23 42;
+    --glass-border-alpha: 0.08;
+    --blur: 18px;
+
+    --track: 15 23 42;
+    --track-alpha: 0.09;
+
+    --scrim: 15 23 42;
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 32px -14px rgba(15, 23, 42, 0.22);
+    --shadow-pop: 0 24px 60px -18px rgba(15, 23, 42, 0.35);
+    --glow-accent: 0 0 0 1px rgb(var(--accent) / 0.28), 0 0 40px -8px rgb(var(--accent) / 0.35);
+    color-scheme: light;
+  }
+
+  /* ---------- АКЦЕНТЫ ---------- */
+  [data-accent='cyan']   { --accent: 34 211 238; --accent-2: 59 130 246; --accent-soft: 34 211 238; --accent-contrast: 4 32 40; }
+  [data-accent='violet'] { --accent: 167 139 250; --accent-2: 236 72 153; --accent-soft: 167 139 250; --accent-contrast: 30 12 60; }
+  [data-accent='emerald']{ --accent: 52 211 153; --accent-2: 45 212 191; --accent-soft: 52 211 153; --accent-contrast: 2 44 34; }
+  [data-accent='amber']  { --accent: 251 191 36; --accent-2: 249 115 22; --accent-soft: 251 191 36; --accent-contrast: 46 26 2; }
+  [data-accent='rose']   { --accent: 251 113 133; --accent-2: 244 63 94; --accent-soft: 251 113 133; --accent-contrast: 46 4 14; }
+
+  [data-theme='light'][data-accent='cyan']   { --accent: 8 145 178;  --accent-2: 37 99 235;  --accent-soft: 8 145 178;  --accent-contrast: 255 255 255; }
+  [data-theme='light'][data-accent='violet'] { --accent: 124 58 237; --accent-2: 219 39 119; --accent-soft: 124 58 237; --accent-contrast: 255 255 255; }
+  [data-theme='light'][data-accent='emerald']{ --accent: 5 150 105;  --accent-2: 13 148 136; --accent-soft: 5 150 105;  --accent-contrast: 255 255 255; }
+  [data-theme='light'][data-accent='amber']  { --accent: 217 119 6;  --accent-2: 234 88 12;  --accent-soft: 217 119 6;  --accent-contrast: 255 255 255; }
+  [data-theme='light'][data-accent='rose']   { --accent: 225 29 72;  --accent-2: 190 18 60;  --accent-soft: 225 29 72;  --accent-contrast: 255 255 255; }
+
   html {
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
   }
 
   body {
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background-color: rgb(var(--bg));
+    color: rgb(var(--text));
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.28);
+    color: rgb(var(--text));
   }
 }
 
-/* Custom sleek scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.35);
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.55);
-}
-
-.pb-safe {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-}
-
-@keyframes scanSweep {
-  0% {
-    transform: rotate(0deg);
+@layer components {
+  /* Карточка-«стекло». Основной строительный блок интерфейса. */
+  .glass {
+    background: rgb(var(--glass) / var(--glass-alpha));
+    border: 1px solid rgb(var(--glass-border) / var(--glass-border-alpha));
+    backdrop-filter: blur(var(--blur)) saturate(1.4);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.4);
+    box-shadow: var(--shadow-card), inset 0 1px 0 0 rgb(255 255 255 / 0.06);
   }
-  100% {
-    transform: rotate(360deg);
+  .glass-strong {
+    background: rgb(var(--glass) / calc(var(--glass-alpha) + 0.14));
+    border: 1px solid rgb(var(--glass-border) / var(--glass-border-alpha));
+    backdrop-filter: blur(var(--blur)) saturate(1.6);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6);
+    box-shadow: var(--shadow-pop), inset 0 1px 0 0 rgb(255 255 255 / 0.08);
   }
+  .surface {
+    background: rgb(var(--surface));
+    border: 1px solid rgb(var(--border) / var(--border-alpha));
+  }
+  .surface-2 {
+    background: rgb(var(--surface-2));
+    border: 1px solid rgb(var(--border) / var(--border-alpha));
+  }
+  .surface-3 {
+    background: rgb(var(--surface-3));
+    border: 1px solid rgb(var(--border) / var(--border-strong-alpha));
+  }
+  .hairline { border-color: rgb(var(--border) / var(--border-alpha)); }
+  .hairline-strong { border-color: rgb(var(--border) / var(--border-strong-alpha)); }
+
+  .text-primary { color: rgb(var(--text)); }
+  .text-secondary { color: rgb(var(--text-2)); }
+  .text-tertiary { color: rgb(var(--text-3)); }
+  .text-accent { color: rgb(var(--accent)); }
+
+  .tnum { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; }
+
+  /* Кнопки */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    min-height: 44px; padding: 0 1.125rem; border-radius: var(--r-md);
+    font-weight: 600; font-size: 0.875rem; line-height: 1;
+    transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out),
+                border-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+    border: 1px solid transparent; user-select: none; cursor: pointer;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.5; pointer-events: none; }
+  .btn-primary {
+    background: linear-gradient(180deg, rgb(var(--accent)) 0%, rgb(var(--accent-2)) 100%);
+    color: rgb(var(--accent-contrast));
+    box-shadow: 0 10px 28px -10px rgb(var(--accent) / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-ghost {
+    background: rgb(var(--surface-2));
+    border-color: rgb(var(--border) / var(--border-alpha));
+    color: rgb(var(--text));
+  }
+  .btn-ghost:hover { background: rgb(var(--surface-3)); border-color: rgb(var(--border) / var(--border-strong-alpha)); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.375rem;
+    min-height: 28px; padding: 0 0.625rem; border-radius: 9999px;
+    font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.02em;
+    border: 1px solid rgb(var(--border) / var(--border-alpha));
+    background: rgb(var(--surface-2)); color: rgb(var(--text-2));
+  }
+
+  /* Поля ввода */
+  .field {
+    width: 100%; min-height: 44px; padding: 0 0.875rem;
+    border-radius: var(--r-md); font-size: 0.875rem; color: rgb(var(--text));
+    background: rgb(var(--surface-2));
+    border: 1px solid rgb(var(--border) / var(--border-alpha));
+    transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), background-color 160ms var(--ease-out);
+  }
+  .field::placeholder { color: rgb(var(--text-3)); }
+  .field:focus {
+    outline: none;
+    border-color: rgb(var(--accent) / 0.6);
+    box-shadow: 0 0 0 3px rgb(var(--accent) / 0.18);
+    background: rgb(var(--surface));
+  }
+
+  /* Скелетон вместо спиннеров */
+  .skeleton {
+    position: relative; overflow: hidden; border-radius: var(--r-md);
+    background: rgb(var(--surface-2));
+  }
+  .skeleton::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgb(var(--text) / 0.06) 50%, transparent 80%);
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+
+  /* Мягкое появление блоков */
+  .rise { animation: rise 0.42s var(--ease-out) both; }
+  .rise-1 { animation-delay: 0.04s; }
+  .rise-2 { animation-delay: 0.09s; }
+  .rise-3 { animation-delay: 0.14s; }
 }
 
-.animate-scan-sweep {
-  animation: scanSweep 2.2s linear infinite;
+/* Скроллбары */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgb(var(--text) / 0.16); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--text) / 0.28); }
+
+.pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+.pt-safe { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+
+/* Фоновая сцена: мягкое свечение, не мешает контенту */
+.app-aurora {
+  background:
+    radial-gradient(1100px 620px at 78% -12%, rgb(var(--accent) / 0.16), transparent 62%),
+    radial-gradient(820px 520px at -12% 22%, rgb(var(--accent-2) / 0.13), transparent 60%),
+    radial-gradient(700px 700px at 55% 118%, rgb(var(--accent) / 0.09), transparent 60%);
+}
+
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px) scale(0.99); } to { opacity: 1; transform: none; } }
+@keyframes scanSweep { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+@keyframes spin360 { to { transform: rotate(360deg); } }
+@keyframes pulseSoft { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes pingRing { 0% { transform: scale(0.9); opacity: 0.7; } 75%, 100% { transform: scale(1.8); opacity: 0; } }
+.animate-scan-sweep { animation: scanSweep 2.2s linear infinite; }
+.animate-spin-slower { animation: spin360 5s linear infinite; }
+.animate-pulse-soft { animation: pulseSoft 1.6s ease-in-out infinite; }
+.animate-ping-ring { animation: pingRing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

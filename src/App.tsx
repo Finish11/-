@@ -24,6 +24,8 @@ import { SitesView } from './components/SitesView';
 import { VpnMonitorView } from './components/VpnMonitorView';
 import { IncidentsView } from './components/IncidentsView';
 import { HistoryView } from './components/HistoryView';
+import { SpeedTestView } from './components/SpeedTestView';
+import { VideoQualityView } from './components/VideoQualityView';
 
 export function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -31,7 +33,6 @@ export function App() {
   const [dataLoading, setDataLoading] = useState(false);
 
   const [activeTab, setActiveTab] = useState<NavTab>('scanner');
-  const [darkMode, setDarkMode] = useState(true);
 
   const [sites, setSites] = useState<Site[]>([]);
   const [scans, setScans] = useState<ScanRecord[]>([]);
@@ -145,10 +146,6 @@ export function App() {
     };
   }, [applyBootstrap]);
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', darkMode);
-  }, [darkMode]);
-
   const handleAuthenticated = (payload: AuthBootstrapPayload) => {
     applyBootstrap(payload);
     if (!payload.sites) {
@@ -207,12 +204,12 @@ export function App() {
 
   if (booting) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center gap-4">
-        <div className="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center">
-          <Radar className="w-7 h-7 text-sky-400 animate-pulse" />
+      <div className="min-h-screen bg-bg text-primary flex flex-col items-center justify-center gap-4 app-aurora">
+        <div className="w-14 h-14 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center shadow-glow">
+          <Radar className="w-7 h-7 text-accent animate-pulse" />
         </div>
-        <div className="flex items-center gap-2 text-sm text-slate-400 font-medium">
-          <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
+        <div className="flex items-center gap-2 text-sm text-tertiary font-medium">
+          <Loader2 className="w-4 h-4 animate-spin text-accent" />
           Загрузка ПульсСети...
         </div>
       </div>
@@ -247,23 +244,23 @@ export function App() {
           activeIncidents: incidents.filter((i) => i.status === 'active').length,
           scans: scans.length,
         }}
-        darkMode={darkMode}
-        onToggleTheme={() => setDarkMode((d) => !d)}
         showToast={showToast}
       >
         {dataLoading && sites.length === 0 ? (
           <div className="space-y-4 animate-pulse">
-            <div className="h-14 rounded-2xl bg-slate-800/60" />
-            <div className="h-72 rounded-3xl bg-slate-800/60" />
+            <div className="h-14 rounded-2xl bg-surface-3/60" />
+            <div className="h-72 rounded-3xl bg-surface-3/60" />
             <div className="grid sm:grid-cols-3 gap-3">
-              <div className="h-24 rounded-2xl bg-slate-800/60" />
-              <div className="h-24 rounded-2xl bg-slate-800/60" />
-              <div className="h-24 rounded-2xl bg-slate-800/60" />
+              <div className="h-24 rounded-2xl bg-surface-3/60" />
+              <div className="h-24 rounded-2xl bg-surface-3/60" />
+              <div className="h-24 rounded-2xl bg-surface-3/60" />
             </div>
           </div>
         ) : (
           <>
-            {activeTab === 'scanner' && (
+            {/* Все вкладки остаются смонтированными, чтобы фоновые задачи
+                (скан, замер скорости) не прерывались при переключении. */}
+            <div className={activeTab === 'scanner' ? '' : 'hidden'}>
               <ScannerView
                 user={user}
                 sites={sites}
@@ -273,21 +270,15 @@ export function App() {
                 onScanSaved={handleScanSaved}
                 onQuickReportIncident={handleQuickReportIncident}
                 onNavigateSites={() => setActiveTab('sites')}
-                darkMode={darkMode}
                 showToast={showToast}
               />
-            )}
+            </div>
 
-            {activeTab === 'sites' && (
-              <SitesView
-                sites={sites}
-                setSites={setSites}
-                darkMode={darkMode}
-                showToast={showToast}
-              />
-            )}
+            <div className={activeTab === 'sites' ? '' : 'hidden'}>
+              <SitesView sites={sites} setSites={setSites} showToast={showToast} />
+            </div>
 
-            {activeTab === 'vpn' && (
+            <div className={activeTab === 'vpn' ? '' : 'hidden'}>
               <VpnMonitorView
                 profiles={vpnProfiles}
                 setProfiles={setVpnProfiles}
@@ -296,32 +287,37 @@ export function App() {
                 connection={connection}
                 connLoading={connLoading}
                 onRefreshConnection={refreshConnection}
-                darkMode={darkMode}
                 showToast={showToast}
               />
-            )}
+            </div>
 
-            {activeTab === 'incidents' && (
+            <div className={activeTab === 'incidents' ? '' : 'hidden'}>
               <IncidentsView
                 user={user}
                 incidents={incidents}
                 setIncidents={setIncidents}
                 prefillFromScan={prefillIncidentScan}
                 onClearPrefill={() => setPrefillIncidentScan(null)}
-                darkMode={darkMode}
                 showToast={showToast}
               />
-            )}
+            </div>
 
-            {activeTab === 'history' && (
+            <div className={activeTab === 'history' ? '' : 'hidden'}>
               <HistoryView
                 scans={scans}
                 setScans={setScans}
                 onGoToScanner={() => setActiveTab('scanner')}
-                darkMode={darkMode}
                 showToast={showToast}
               />
-            )}
+            </div>
+
+            <div className={activeTab === 'speed' ? '' : 'hidden'}>
+              <SpeedTestView showToast={showToast} />
+            </div>
+
+            <div className={activeTab === 'video' ? '' : 'hidden'}>
+              <VideoQualityView showToast={showToast} />
+            </div>
           </>
         )}
       </Layout>

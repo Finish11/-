@@ -95,70 +95,70 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, showToast }
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col lg:flex-row relative">
+    <div className="min-h-screen bg-surface-2 text-primary flex flex-col lg:flex-row relative">
       {IS_DEMO_BUILD && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,28rem)] rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-[11px] leading-snug text-amber-200 text-center">
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,28rem)] rounded-xl border border-warning/40 bg-warning/15 px-3 py-2 text-[11px] leading-snug text-warning text-center">
           🧪 Автономный демо-режим: вход работает офлайн, проверки имитируются. Полная версия — в
           предпросмотре сайта.
         </div>
       )}
       {/* Left Hero Panel */}
-      <div className="lg:w-1/2 p-6 sm:p-12 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800/80 bg-gradient-to-br from-slate-950 via-slate-900 to-sky-950/30">
-        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-0 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
+      <div className="lg:w-1/2 p-6 sm:p-12 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-line bg-gradient-to-br from-bg via-surface to-bg-soft">
+        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-accent/10 blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 right-0 w-96 h-96 rounded-full bg-success/10 blur-3xl pointer-events-none" />
 
         <div className="relative z-10">
           <div className="inline-flex items-center gap-3 mb-8">
-            <div className="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center shadow-lg shadow-sky-500/10">
-              <Radar className="w-6 h-6 text-sky-400" />
+            <div className="w-11 h-11 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center shadow-lg shadow-accent/10">
+              <Radar className="w-6 h-6 text-accent" />
             </div>
             <div>
-              <span className="text-xl font-bold tracking-tight text-white">ПульсСети</span>
-              <span className="block text-xs text-sky-400 font-medium">
+              <span className="text-xl font-bold tracking-tight text-primary">ПульсСети</span>
+              <span className="block text-xs text-accent font-medium">
                 Мониторинг белых списков, ТСПУ и VPN
               </span>
             </div>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight mb-4">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-primary leading-tight mb-4">
             Проверьте за 3 секунды: <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-cyan-300 to-emerald-400">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent via-accent to-success">
               глушат связь или включили белые списки?
             </span>
           </h1>
 
-          <p className="text-slate-400 text-base leading-relaxed max-w-xl mb-8">
+          <p className="text-tertiary text-base leading-relaxed max-w-xl mb-8">
             Нажмите одну кнопку на телефоне — приложение определит активный VPN, предложит проверить
             чистую сеть оператора или туннель, пропингует 75 российских и глобальных сайтов и вынесет
             точный вердикт.
           </p>
 
           <div className="grid sm:grid-cols-3 gap-3 max-w-xl">
-            <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/80">
-              <Wifi className="w-5 h-5 text-rose-400 mb-2" />
-              <div className="text-sm font-semibold text-white">Детектор Белых списков</div>
-              <p className="text-xs text-slate-400 mt-1">
+            <div className="p-4 rounded-2xl bg-surface/70 border border-line">
+              <Wifi className="w-5 h-5 text-danger mb-2" />
+              <div className="text-sm font-semibold text-primary">Детектор Белых списков</div>
+              <p className="text-xs text-tertiary mt-1">
                 Сравнивает доступность сайтов РФ с глобальными нейтральными CDN
               </p>
             </div>
-            <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/80">
-              <ShieldCheck className="w-5 h-5 text-amber-400 mb-2" />
-              <div className="text-sm font-semibold text-white">Умный контроль VPN</div>
-              <p className="text-xs text-slate-400 mt-1">
+            <div className="p-4 rounded-2xl bg-surface/70 border border-line">
+              <ShieldCheck className="w-5 h-5 text-warning mb-2" />
+              <div className="text-sm font-semibold text-primary">Умный контроль VPN</div>
+              <p className="text-xs text-tertiary mt-1">
                 Распознаёт включённый VPN, утечки WebRTC и доступность ваших нод
               </p>
             </div>
-            <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/80">
-              <Smartphone className="w-5 h-5 text-emerald-400 mb-2" />
-              <div className="text-sm font-semibold text-white">Удобно с телефона</div>
-              <p className="text-xs text-slate-400 mt-1">
+            <div className="p-4 rounded-2xl bg-surface/70 border border-line">
+              <Smartphone className="w-5 h-5 text-success mb-2" />
+              <div className="text-sm font-semibold text-primary">Удобно с телефона</div>
+              <p className="text-xs text-tertiary mt-1">
                 Проверка в 1 тап, история замеров и карта шатдаунов по регионам РФ
               </p>
             </div>
           </div>
         </div>
 
-        <div className="relative z-10 mt-8 pt-6 border-t border-slate-800/60 hidden lg:flex items-center justify-between text-xs text-slate-500">
+        <div className="relative z-10 mt-8 pt-6 border-t border-line/60 hidden lg:flex items-center justify-between text-xs text-tertiary">
           <span>75 проверочных узлов в 6 категориях</span>
           <span>Локальные замеры из браузера + серверная проверка IP/ASN</span>
         </div>
@@ -172,7 +172,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, showToast }
               type="button"
               onClick={handleDemoLogin}
               disabled={demoLoading}
-              className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-slate-950 font-bold text-sm shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+              className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-accent to-accent hover:from-accent hover:to-accent text-accent-contrast font-bold text-sm shadow-lg shadow-accent/20 flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
             >
               {demoLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -184,14 +184,14 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, showToast }
           </div>
 
           <div className="relative flex items-center justify-center my-6">
-            <div className="border-t border-slate-800 w-full" />
-            <span className="bg-slate-950 px-3 text-xs text-slate-500 uppercase tracking-wider whitespace-nowrap">
+            <div className="border-t border-line w-full" />
+            <span className="bg-surface-2 px-3 text-xs text-tertiary uppercase tracking-wider whitespace-nowrap">
               или личный профиль
             </span>
-            <div className="border-t border-slate-800 w-full" />
+            <div className="border-t border-line w-full" />
           </div>
 
-          <div className="flex p-1 rounded-xl bg-slate-900 border border-slate-800 mb-6">
+          <div className="flex p-1 rounded-xl bg-surface border border-line mb-6">
             <button
               type="button"
               onClick={() => {
@@ -201,8 +201,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, showToast }
               }}
               className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
                 mode === 'login'
-                  ? 'bg-slate-800 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-surface-3 text-primary shadow'
+                  : 'text-tertiary hover:text-secondary'
               }`}
             >
               Вход
@@ -216,8 +216,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, showToast }
               }}
               className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
                 mode === 'register'
-                  ? 'bg-slate-800 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-surface-3 text-primary shadow'
+                  : 'text-tertiary hover:text-secondary'
               }`}
             >
               Регистрация
@@ -228,33 +228,33 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, showToast }
             {mode === 'register' && (
               <>
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                  <label className="block text-xs font-medium text-tertiary mb-1.5">
                     Ваше имя или ник
                   </label>
                   <div className="relative">
-                    <UserIcon className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <UserIcon className="w-4 h-4 text-tertiary absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Иван Петров"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-sky-500"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface border border-line text-sm text-primary focus:outline-none focus:border-accent"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                    <label className="block text-xs font-medium text-tertiary mb-1.5">
                       Ваш регион
                     </label>
                     <div className="relative">
-                      <MapPin className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <MapPin className="w-4 h-4 text-tertiary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <select
                         value={region}
                         onChange={(e) => setRegion(e.target.value)}
-                        className="w-full pl-9 pr-2 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-sky-500"
+                        className="w-full pl-9 pr-2 py-2.5 rounded-xl bg-surface border border-line text-xs sm:text-sm text-primary focus:outline-none focus:border-accent"
                       >
                         {RUSSIAN_REGIONS.map((r) => (
                           <option key={r} value={r}>
@@ -265,13 +265,13 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, showToast }
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                    <label className="block text-xs font-medium text-tertiary mb-1.5">
                       Оператор связи
                     </label>
                     <select
                       value={carrier}
                       onChange={(e) => setCarrier(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-sky-500"
+                      className="w-full px-3 py-2.5 rounded-xl bg-surface border border-line text-xs sm:text-sm text-primary focus:outline-none focus:border-accent"
                     >
                       {RUSSIAN_CARRIERS.map((c) => (
                         <option key={c} value={c}>
@@ -285,31 +285,31 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, showToast }
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Email</label>
+              <label className="block text-xs font-medium text-tertiary mb-1.5">Email</label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-tertiary absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.ru"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-sky-500"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface border border-line text-sm text-primary focus:outline-none focus:border-accent"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Пароль</label>
+              <label className="block text-xs font-medium text-tertiary mb-1.5">Пароль</label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-tertiary absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-sky-500"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface border border-line text-sm text-primary focus:outline-none focus:border-accent"
                 />
               </div>
             </div>
@@ -317,7 +317,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, showToast }
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-white text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
+              className="w-full py-3 px-4 rounded-xl bg-surface-2 hover:bg-surface-2 text-accent-contrast font-semibold text-sm flex items-center justify-center gap-2 transition-all"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -331,9 +331,9 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, showToast }
           </form>
 
           {mode === 'login' && (
-            <p className="mt-4 text-center text-xs text-slate-500">
-              Демо-доступ: <span className="text-slate-300 font-mono">demo@pulsenet.ru</span> /{' '}
-              <span className="text-slate-300 font-mono">demo1234</span>
+            <p className="mt-4 text-center text-xs text-tertiary">
+              Демо-доступ: <span className="text-secondary font-mono">demo@pulsenet.ru</span> /{' '}
+              <span className="text-secondary font-mono">demo1234</span>
             </p>
           )}
         </div>

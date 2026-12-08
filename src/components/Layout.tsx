@@ -12,6 +12,8 @@ import {
   Settings,
   X,
   Check,
+  Gauge,
+  MonitorPlay,
 } from 'lucide-react';
 import {
   RUSSIAN_CARRIERS,
@@ -21,8 +23,16 @@ import {
 } from '../types';
 import { apiFetch } from '../lib/api';
 import { IS_DEMO_BUILD } from '../lib/scanner';
+import { useTheme, ACCENTS } from '../lib/theme';
 
-export type NavTab = 'scanner' | 'sites' | 'vpn' | 'incidents' | 'history';
+export type NavTab =
+  | 'scanner'
+  | 'sites'
+  | 'vpn'
+  | 'incidents'
+  | 'history'
+  | 'speed'
+  | 'video';
 
 interface LayoutProps {
   user: User;
@@ -40,11 +50,53 @@ interface LayoutProps {
     activeIncidents: number;
     scans: number;
   };
-  darkMode: boolean;
-  onToggleTheme: () => void;
   showToast: (type: 'success' | 'error' | 'warning' | 'info', msg: string) => void;
   children: React.ReactNode;
 }
+
+const NAV_ITEMS: Array<{
+  id: NavTab;
+  label: string;
+  mobileLabel: string;
+  icon: React.FC<{ className?: string }>;
+}> = [
+  { id: 'scanner', label: 'Проверка сети', mobileLabel: 'Проверка', icon: Radar },
+  { id: 'sites', label: 'Каталог сайтов', mobileLabel: 'Сайты', icon: Globe },
+  { id: 'vpn', label: 'Мониторинг VPN', mobileLabel: 'VPN', icon: Shield },
+  { id: 'incidents', label: 'Сбои и Белые списки', mobileLabel: 'Регионы', icon: AlertOctagon },
+  { id: 'history', label: 'История замеров', mobileLabel: 'История', icon: History },
+  { id: 'speed', label: 'Скорость интернета', mobileLabel: 'Скорость', icon: Gauge },
+  { id: 'video', label: 'Качество видео', mobileLabel: 'Видео', icon: MonitorPlay },
+];
+
+const AccentPicker: React.FC<{ compact?: boolean }> = ({ compact }) => {
+  const { accent, setAccent } = useTheme();
+  return (
+    <div
+      className={`flex items-center ${compact ? 'gap-1.5' : 'gap-2'}`}
+      role="radiogroup"
+      aria-label="Акцентный цвет"
+    >
+      {ACCENTS.map((a) => {
+        const active = a.id === accent;
+        return (
+          <button
+            key={a.id}
+            role="radio"
+            aria-checked={active}
+            title={a.label}
+            aria-label={`Акцент: ${a.label}`}
+            onClick={() => setAccent(a.id)}
+            className={`rounded-full transition-transform duration-150 ${
+              compact ? 'w-5 h-5' : 'w-6 h-6'
+            } ${active ? 'scale-125 ring-2 ring-offset-2 ring-offset-transparent ring-[color:var(--accent)]' : 'hover:scale-110 opacity-80'}`}
+            style={{ background: `linear-gradient(135deg, ${a.swatch}, ${a.swatch}88)` }}
+          />
+        );
+      })}
+    </div>
+  );
+};
 
 export const Layout: React.FC<LayoutProps> = ({
   user,
@@ -56,11 +108,10 @@ export const Layout: React.FC<LayoutProps> = ({
   onRefreshConnection,
   onLogout,
   counts,
-  darkMode,
-  onToggleTheme,
   showToast,
   children,
 }) => {
+  const { theme, toggleTheme } = useTheme();
   const [profileOpen, setProfileOpen] = useState(false);
   const [demoBanner, setDemoBanner] = useState(true);
   const [editName, setEditName] = useState(user.name);
@@ -68,58 +119,30 @@ export const Layout: React.FC<LayoutProps> = ({
   const [editCarrier, setEditCarrier] = useState(user.carrier);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  const navItems: Array<{
-    id: NavTab;
-    label: string;
-    mobileLabel: string;
-    icon: React.FC<{ className?: string }>;
-    badge?: string;
-    badgeTone?: string;
-  }> = [
-    {
-      id: 'scanner',
-      label: 'Проверка сети',
-      mobileLabel: 'Проверка',
-      icon: Radar,
-      badge: 'РАДАР',
-      badgeTone: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
-    },
-    {
-      id: 'sites',
-      label: 'Каталог сайтов',
-      mobileLabel: 'Сайты',
-      icon: Globe,
-      badge: String(counts.sites),
-      badgeTone: 'bg-slate-500/15 text-slate-400 border-slate-500/30',
-    },
-    {
-      id: 'vpn',
-      label: 'Мониторинг VPN',
-      mobileLabel: 'VPN',
-      icon: Shield,
-      badge: `${counts.vpnOnline}/${counts.vpnTotal}`,
-      badgeTone:
-        counts.vpnOnline > 0
-          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-          : 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    },
-    {
-      id: 'incidents',
-      label: 'Сбои и Белые списки',
-      mobileLabel: 'Регионы',
-      icon: AlertOctagon,
-      badge: counts.activeIncidents > 0 ? String(counts.activeIncidents) : undefined,
-      badgeTone: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    },
-    {
-      id: 'history',
-      label: 'История замеров',
-      mobileLabel: 'История',
-      icon: History,
-      badge: counts.scans > 0 ? String(counts.scans) : undefined,
-      badgeTone: 'bg-slate-500/15 text-slate-400 border-slate-500/30',
-    },
-  ];
+  const badgeFor = (id: NavTab): { text: string; tone: string } | null => {
+    switch (id) {
+      case 'sites':
+        return { text: String(counts.sites), tone: 'bg-surface-3/70 text-secondary border-line' };
+      case 'vpn':
+        return {
+          text: `${counts.vpnOnline}/${counts.vpnTotal}`,
+          tone:
+            counts.vpnOnline > 0
+              ? 'bg-success/10 text-success border-success/30'
+              : 'bg-warning/10 text-warning border-warning/30',
+        };
+      case 'incidents':
+        return counts.activeIncidents > 0
+          ? { text: String(counts.activeIncidents), tone: 'bg-danger/10 text-danger border-danger/30' }
+          : null;
+      case 'history':
+        return counts.scans > 0
+          ? { text: String(counts.scans), tone: 'bg-surface-3/70 text-secondary border-line' }
+          : null;
+      default:
+        return null;
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,125 +167,105 @@ export const Layout: React.FC<LayoutProps> = ({
   };
 
   return (
-    <div
-      className={`min-h-screen flex flex-col lg:flex-row transition-colors ${
-        darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
-      }`}
-    >
+    <div className="min-h-screen flex flex-col lg:flex-row bg-bg text-primary transition-colors duration-300">
       {/* ==================== DESKTOP SIDEBAR ==================== */}
-      <aside
-        className={`hidden lg:flex lg:w-72 lg:flex-col lg:fixed lg:inset-y-0 z-30 border-r ${
-          darkMode
-            ? 'bg-slate-900/75 border-slate-800/80 backdrop-blur-xl'
-            : 'bg-white border-slate-200'
-        }`}
-      >
+      <aside className="hidden lg:flex lg:w-72 lg:flex-col lg:fixed lg:inset-y-0 z-30 border-r border-line glass">
         {/* Brand */}
-        <div className="p-5 flex items-center justify-between border-b border-slate-800/40 dark:border-slate-800/80">
+        <div className="p-5 flex items-center justify-between border-b border-line">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-cyan-500/20 border border-sky-400/30 flex items-center justify-center relative">
-              <Radar className="w-5 h-5 text-sky-400" />
-              <span className="w-2 h-2 rounded-full bg-emerald-400 absolute -top-0.5 -right-0.5 animate-pulse" />
+            <div className="w-10 h-10 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center relative shadow-glow">
+              <Radar className="w-5 h-5 text-accent" />
+              <span className="w-2 h-2 rounded-full bg-success absolute -top-0.5 -right-0.5 animate-pulse" />
             </div>
             <div>
               <div className="font-bold text-base tracking-tight leading-none">ПульсСети</div>
-              <div className="text-[11px] text-slate-400 mt-1">Анти-шатдаун & VPN Радар</div>
+              <div className="text-[11px] text-tertiary mt-1">Анти-шатдаун & VPN Радар</div>
             </div>
           </div>
           <button
-            onClick={onToggleTheme}
-            title="Переключить тему"
-            className={`p-2 rounded-lg border transition-colors ${
-              darkMode
-                ? 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
-                : 'border-slate-200 bg-slate-100 text-slate-600 hover:text-slate-900'
-            }`}
+            onClick={toggleTheme}
+            title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+            aria-label="Переключить тему"
+            className="p-2 rounded-xl border border-line bg-surface text-tertiary hover:text-primary hover:border-line-strong transition-colors"
           >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
         </div>
 
         {/* Live Connection Telemetry Card */}
         <div className="px-4 pt-4">
           <div
-            className={`p-3.5 rounded-2xl border transition-all ${
+            className={`p-3.5 rounded-2xl border transition-colors duration-300 ${
               connection?.vpn_detected
-                ? darkMode
-                  ? 'bg-amber-500/10 border-amber-500/30'
-                  : 'bg-amber-50 border-amber-300'
-                : darkMode
-                ? 'bg-slate-950/70 border-slate-800'
-                : 'bg-slate-100/80 border-slate-200'
+                ? 'bg-warning/10 border-warning/30'
+                : 'bg-surface-2 border-line'
             }`}
           >
             <div className="flex items-center justify-between mb-1.5">
               <span
                 className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${
-                  connection?.vpn_detected
-                    ? 'text-amber-500'
-                    : 'text-emerald-500'
+                  connection?.vpn_detected ? 'text-warning' : 'text-success'
                 }`}
               >
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    connection?.vpn_detected ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'
+                    connection?.vpn_detected ? 'bg-warning animate-pulse' : 'bg-success'
                   }`}
                 />
                 {connLoading
                   ? 'Проверка IP...'
                   : connection?.vpn_detected
-                  ? 'VPN включён'
-                  : 'Прямая сеть'}
+                    ? 'VPN включён'
+                    : 'Прямая сеть'}
               </span>
               <button
                 onClick={onRefreshConnection}
                 disabled={connLoading}
                 title="Обновить статус подключения"
-                className="text-slate-400 hover:text-sky-400 transition-colors p-0.5"
+                aria-label="Обновить статус подключения"
+                className="text-tertiary hover:text-accent transition-colors p-1"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${connLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 ${connLoading ? 'animate-spin' : ''}`} />
               </button>
             </div>
 
-            <div className="font-mono text-xs font-semibold truncate">
+            <div className="font-mono tnum text-xs font-semibold truncate">
               {connection?.ip || 'Определение...'}
             </div>
-            <div className="text-[11px] text-slate-400 truncate mt-0.5">
+            <div className="text-[11px] text-tertiary truncate mt-0.5">
               {connection
-                ? `${connection.country_name}${connection.city ? `, ${connection.city}` : ''} • ${connection.isp}`
+                ? `${connection.country_name}${connection.city ? `, ${connection.city}` : ''} · ${connection.isp}`
                 : 'Анализ маршрута...'}
             </div>
           </div>
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Основная навигация">
+          {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
+            const badge = badgeFor(item.id);
             return (
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                aria-current={isActive ? 'page' : undefined}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium border transition-all duration-200 ${
                   isActive
-                    ? darkMode
-                      ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30 shadow-sm'
-                      : 'bg-sky-50 text-sky-700 border border-sky-200 shadow-sm'
-                    : darkMode
-                    ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent'
+                    ? 'bg-accent/15 text-accent border-accent/30 shadow-glow'
+                    : 'text-secondary hover:text-primary hover:bg-surface-2 border-transparent'
                 }`}
               >
                 <span className="flex items-center gap-3">
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-sky-400' : ''}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-accent' : ''}`} />
                   <span>{item.label}</span>
                 </span>
-                {item.badge && (
+                {badge && (
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${item.badgeTone}`}
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border tnum ${badge.tone}`}
                   >
-                    {item.badge}
+                    {badge.text}
                   </span>
                 )}
               </button>
@@ -270,12 +273,14 @@ export const Layout: React.FC<LayoutProps> = ({
           })}
         </nav>
 
-        {/* User Footer */}
-        <div
-          className={`p-4 border-t ${
-            darkMode ? 'border-slate-800/80' : 'border-slate-200'
-          }`}
-        >
+        {/* Appearance + User Footer */}
+        <div className="p-4 border-t border-line space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-tertiary">
+              Акцент
+            </span>
+            <AccentPicker />
+          </div>
           <div className="flex items-center justify-between gap-2">
             <button
               onClick={() => {
@@ -286,16 +291,16 @@ export const Layout: React.FC<LayoutProps> = ({
               }}
               className="flex items-center gap-2.5 min-w-0 text-left group flex-1"
             >
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-accent to-accent-2 text-accent-contrast font-bold text-xs flex items-center justify-center shrink-0">
                 {user.name.slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold truncate group-hover:text-sky-400 transition-colors flex items-center gap-1">
+                <div className="text-xs font-semibold truncate group-hover:text-accent transition-colors flex items-center gap-1">
                   <span className="truncate">{user.name}</span>
                   <Settings className="w-3 h-3 opacity-50 shrink-0" />
                 </div>
-                <div className="text-[11px] text-slate-400 truncate">
-                  {user.carrier} • {user.region}
+                <div className="text-[11px] text-tertiary truncate">
+                  {user.carrier} · {user.region}
                 </div>
               </div>
             </button>
@@ -303,11 +308,8 @@ export const Layout: React.FC<LayoutProps> = ({
             <button
               onClick={onLogout}
               title="Выйти / Сменить аккаунт"
-              className={`p-2 rounded-lg border transition-colors ${
-                darkMode
-                  ? 'border-slate-800 hover:bg-rose-500/10 hover:border-rose-500/30 text-slate-400 hover:text-rose-400'
-                  : 'border-slate-200 hover:bg-rose-50 text-slate-500 hover:text-rose-600'
-              }`}
+              aria-label="Выйти"
+              className="p-2 rounded-xl border border-line hover:bg-danger/10 hover:border-danger/30 text-tertiary hover:text-danger transition-colors"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -316,60 +318,42 @@ export const Layout: React.FC<LayoutProps> = ({
       </aside>
 
       {/* ==================== MOBILE TOP HEADER ==================== */}
-      <header
-        className={`lg:hidden sticky top-0 z-30 px-4 py-3 border-b backdrop-blur-xl flex items-center justify-between ${
-          darkMode
-            ? 'bg-slate-950/85 border-slate-800/80'
-            : 'bg-white/90 border-slate-200'
-        }`}
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center">
-            <Radar className="w-4 h-4 text-sky-400" />
+      <header className="lg:hidden sticky top-0 z-30 px-4 py-2.5 border-b border-line glass pt-safe flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-accent/15 border border-accent/30 flex items-center justify-center shrink-0">
+            <Radar className="w-4 h-4 text-accent" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="font-bold text-sm leading-none">ПульсСети</div>
-            <div className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[140px]">
-              {connection?.ip ? `${connection.country_code} • ${connection.ip}` : 'Проверка сети РФ'}
+            <div className="text-[10px] text-tertiary mt-0.5 truncate max-w-[130px]">
+              {connection?.ip ? `${connection.country_code} · ${connection.ip}` : 'Проверка сети РФ'}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={onRefreshConnection}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1.5 ${
+            className={`px-2 py-1.5 rounded-full text-[10px] font-bold border flex items-center gap-1.5 ${
               connection?.vpn_detected
-                ? 'bg-amber-500/15 border-amber-500/35 text-amber-400'
-                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                ? 'bg-warning/10 border-warning/30 text-warning'
+                : 'bg-success/10 border-success/30 text-success'
             }`}
           >
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                connection?.vpn_detected ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'
+                connection?.vpn_detected ? 'bg-warning animate-pulse' : 'bg-success'
               }`}
             />
             {connLoading ? 'IP...' : connection?.vpn_detected ? 'VPN ВКЛ' : 'БЕЗ VPN'}
           </button>
 
           <button
-            onClick={onToggleTheme}
-            className={`p-1.5 rounded-lg border ${
-              darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'
-            }`}
-            aria-label="Тема"
+            onClick={toggleTheme}
+            className="p-2 rounded-xl border border-line text-tertiary"
+            aria-label={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
           >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-
-          <button
-            onClick={onLogout}
-            className={`p-1.5 rounded-lg border ${
-              darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'
-            }`}
-            title="Выйти / Аккаунт"
-          >
-            <LogOut className="w-4 h-4" />
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
         </div>
       </header>
@@ -377,7 +361,7 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* ==================== MAIN CONTENT ==================== */}
       <main className="flex-1 lg:pl-72 pb-24 lg:pb-10">
         {IS_DEMO_BUILD && demoBanner && (
-          <div className="mb-4 flex items-start gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-[11px] sm:text-xs leading-snug text-amber-200">
+          <div className="mb-4 flex items-start gap-2 rounded-2xl border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-[11px] sm:text-xs leading-snug text-warning">
             <span className="shrink-0">🧪</span>
             <span className="flex-1">
               <strong className="font-bold">Автономный демо-режим.</strong> Данные хранятся локально,
@@ -387,10 +371,10 @@ export const Layout: React.FC<LayoutProps> = ({
             <button
               type="button"
               onClick={() => setDemoBanner(false)}
-              className="shrink-0 rounded-lg px-1.5 py-0.5 text-amber-300/80 hover:bg-amber-500/20 hover:text-amber-100"
+              className="shrink-0 rounded-lg px-1.5 py-0.5 hover:bg-warning/20"
               aria-label="Скрыть"
             >
-              ✕
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
@@ -400,38 +384,35 @@ export const Layout: React.FC<LayoutProps> = ({
 
       {/* ==================== MOBILE BOTTOM TAB BAR ==================== */}
       <nav
-        className={`lg:hidden fixed bottom-0 inset-x-0 z-30 border-t backdrop-blur-xl pb-safe ${
-          darkMode
-            ? 'bg-slate-950/90 border-slate-800/90'
-            : 'bg-white/95 border-slate-200'
-        }`}
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-line glass pb-safe"
+        aria-label="Основная навигация"
       >
-        <div className="grid grid-cols-5 px-1 pt-1.5">
-          {navItems.map((item) => {
+        <div className="grid grid-cols-7 px-1 pt-1.5">
+          {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors relative ${
-                  isActive
-                    ? 'text-sky-400'
-                    : darkMode
-                    ? 'text-slate-400 hover:text-slate-200'
-                    : 'text-slate-500 hover:text-slate-900'
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={item.label}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors duration-200 relative min-h-[44px] ${
+                  isActive ? 'text-accent' : 'text-tertiary'
                 }`}
               >
                 <div
-                  className={`p-1 rounded-xl ${
-                    item.id === 'scanner' && isActive ? 'bg-sky-500/15' : ''
+                  className={`p-1 rounded-xl transition-colors ${
+                    isActive ? 'bg-accent/15' : ''
                   }`}
                 >
                   <Icon className="w-5 h-5" />
                 </div>
-                <span className="text-[10px] font-semibold mt-0.5">{item.mobileLabel}</span>
+                <span className="text-[9px] font-semibold mt-0.5 leading-tight">
+                  {item.mobileLabel}
+                </span>
                 {item.id === 'incidents' && counts.activeIncidents > 0 && (
-                  <span className="absolute top-1 right-3 w-2 h-2 rounded-full bg-rose-500" />
+                  <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-danger" />
                 )}
               </button>
             );
@@ -441,46 +422,50 @@ export const Layout: React.FC<LayoutProps> = ({
 
       {/* ==================== PROFILE EDIT MODAL ==================== */}
       {profileOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setProfileOpen(false)}
+        >
           <div
-            className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl ${
-              darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-            }`}
+            className="w-full max-w-md rounded-3xl border border-line glass-strong p-6 shadow-pop"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Настройки профиля"
           >
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">Настройки профиля</h3>
               <button
                 onClick={() => setProfileOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white"
+                className="p-1.5 rounded-xl text-tertiary hover:text-primary hover:bg-surface-2"
+                aria-label="Закрыть"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Имя / Никнейм</label>
+                <label htmlFor="profile-name" className="block text-xs text-tertiary mb-1">
+                  Имя / Никнейм
+                </label>
                 <input
+                  id="profile-name"
                   type="text"
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${
-                    darkMode
-                      ? 'bg-slate-950 border-slate-800 text-white'
-                      : 'bg-slate-50 border-slate-300 text-slate-900'
-                  }`}
+                  className="field"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Домашний регион РФ</label>
+                <label htmlFor="profile-region" className="block text-xs text-tertiary mb-1">
+                  Домашний регион РФ
+                </label>
                 <select
+                  id="profile-region"
                   value={editRegion}
                   onChange={(e) => setEditRegion(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${
-                    darkMode
-                      ? 'bg-slate-950 border-slate-800 text-white'
-                      : 'bg-slate-50 border-slate-300 text-slate-900'
-                  }`}
+                  className="field"
                 >
                   {RUSSIAN_REGIONS.map((r) => (
                     <option key={r} value={r}>
@@ -490,15 +475,14 @@ export const Layout: React.FC<LayoutProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Основной оператор</label>
+                <label htmlFor="profile-carrier" className="block text-xs text-tertiary mb-1">
+                  Основной оператор
+                </label>
                 <select
+                  id="profile-carrier"
                   value={editCarrier}
                   onChange={(e) => setEditCarrier(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${
-                    darkMode
-                      ? 'bg-slate-950 border-slate-800 text-white'
-                      : 'bg-slate-50 border-slate-300 text-slate-900'
-                  }`}
+                  className="field"
                 >
                   {RUSSIAN_CARRIERS.map((c) => (
                     <option key={c} value={c}>
@@ -511,17 +495,17 @@ export const Layout: React.FC<LayoutProps> = ({
                 <button
                   type="button"
                   onClick={() => setProfileOpen(false)}
-                  className="px-4 py-2 rounded-xl text-sm text-slate-400 hover:text-slate-200"
+                  className="px-4 py-2.5 rounded-xl text-sm text-tertiary hover:text-primary min-h-[44px]"
                 >
                   Отмена
                 </button>
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm flex items-center gap-1.5"
+                  className="btn btn-primary flex items-center gap-1.5"
                 >
                   <Check className="w-4 h-4" />
-                  Сохранить
+                  {savingProfile ? 'Сохраняем...' : 'Сохранить'}
                 </button>
               </div>
             </form>

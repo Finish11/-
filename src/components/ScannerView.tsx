@@ -51,7 +51,6 @@ interface ScannerViewProps {
   onScanSaved: (scan: ScanRecord) => void;
   onQuickReportIncident: (scan: ScanRecord) => void;
   onNavigateSites: () => void;
-  darkMode: boolean;
   showToast: (type: 'success' | 'error' | 'warning' | 'info', msg: string) => void;
 }
 
@@ -64,7 +63,6 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
   onScanSaved,
   onQuickReportIncident,
   onNavigateSites,
-  darkMode,
   showToast,
 }) => {
   const [simMode, setSimMode] = useState<SimulationMode>(IS_DEMO_BUILD ? 'sim_whitelist' : 'live');
@@ -98,9 +96,10 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
     }
   }, [latestScan, activeScan]);
 
+  // Скан живёт в фоне: вклада не размонтируется при переключении табов,
+  // поэтому здесь нет abort-on-unmount. Очистка таймера watchdog — при размонтировании.
   useEffect(() => {
     return () => {
-      abortRef.current?.abort();
       if (vpnWatchTimerRef.current) window.clearInterval(vpnWatchTimerRef.current);
     };
   }, []);
@@ -271,6 +270,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
     }
 
     setPhase('done');
+    showToast('success', 'Проверка сети завершена');
   };
 
   const handleCancelScan = () => {
@@ -398,38 +398,30 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
       case 'WHITELIST_ACTIVE':
       case 'TOTAL_JAMMING':
         return {
-          card: darkMode
-            ? 'bg-gradient-to-br from-rose-950/90 via-rose-950/50 to-slate-900 border-rose-500/50 shadow-rose-950/40'
-            : 'bg-rose-50 border-rose-300',
-          badge: 'bg-rose-500 text-white',
-          iconColor: 'text-rose-400',
+          card: 'bg-gradient-to-br from-danger/15 via-surface to-surface border-danger/40',
+          badge: 'bg-danger text-white',
+          iconColor: 'text-danger',
           Icon: WifiOff,
         };
       case 'SEVERE_RESTRICTIONS':
         return {
-          card: darkMode
-            ? 'bg-gradient-to-br from-orange-950/80 via-slate-900 to-slate-900 border-orange-500/45'
-            : 'bg-orange-50 border-orange-300',
-          badge: 'bg-orange-500 text-slate-950',
-          iconColor: 'text-orange-400',
+          card: 'bg-gradient-to-br from-warning/15 via-surface to-surface border-warning/40',
+          badge: 'bg-warning text-accent-contrast',
+          iconColor: 'text-warning',
           Icon: AlertTriangle,
         };
       case 'DPI_THROTTLING':
         return {
-          card: darkMode
-            ? 'bg-gradient-to-br from-amber-950/65 via-slate-900 to-slate-900 border-amber-500/40'
-            : 'bg-amber-50 border-amber-300',
-          badge: 'bg-amber-400 text-slate-950',
-          iconColor: 'text-amber-400',
+          card: 'bg-gradient-to-br from-warning/12 via-surface to-surface border-warning/35',
+          badge: 'bg-warning text-accent-contrast',
+          iconColor: 'text-warning',
           Icon: ShieldAlert,
         };
       default:
         return {
-          card: darkMode
-            ? 'bg-gradient-to-br from-emerald-950/65 via-slate-900 to-slate-900 border-emerald-500/40'
-            : 'bg-emerald-50 border-emerald-300',
-          badge: 'bg-emerald-500 text-slate-950',
-          iconColor: 'text-emerald-400',
+          card: 'bg-gradient-to-br from-success/15 via-surface to-surface border-success/35',
+          badge: 'bg-success text-accent-contrast',
+          iconColor: 'text-success',
           Icon: ShieldCheck,
         };
     }
@@ -443,15 +435,13 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
       {/* ==================== DIAGNOSTIC MODE TOOLBAR ==================== */}
       <div
         className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-          darkMode
-            ? 'bg-slate-900/70 border-slate-800/80'
-            : 'bg-white border-slate-200 shadow-sm'
+          'glass'
         }`}
       >
         <div className="flex items-center gap-2 text-xs">
-          <Sparkles className="w-4 h-4 text-sky-400 shrink-0" />
+          <Sparkles className="w-4 h-4 text-accent shrink-0" />
           <span className="font-semibold">Режим проверки:</span>
-          <span className="text-slate-400 hidden 2xl:inline">
+          <span className="text-tertiary hidden 2xl:inline">
             «Живая сеть» проверяет ваш реальный интернет на телефоне; пресеты позволяют протестировать сценарии
           </span>
         </div>
@@ -472,10 +462,8 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               onClick={() => setSimMode(m.id)}
               className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border ${
                 simMode === m.id
-                  ? 'bg-sky-500 text-slate-950 border-sky-400 shadow-sm'
-                  : darkMode
-                  ? 'bg-slate-950/80 text-slate-400 border-slate-800 hover:text-slate-200'
-                  : 'bg-slate-100 text-slate-600 border-slate-200 hover:text-slate-900'
+                  ? 'bg-accent text-accent-contrast border-accent shadow-sm'
+                  : 'bg-surface-2 text-secondary border-line hover:text-primary'
               }`}
             >
               {m.label}
@@ -487,19 +475,17 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
       {/* ==================== HERO MOBILE-FIRST RADAR BUTTON CARD ==================== */}
       <div
         className={`relative overflow-hidden rounded-3xl border p-6 sm:p-8 text-center transition-all ${
-          darkMode
-            ? 'bg-gradient-to-b from-slate-900/95 via-slate-900/80 to-slate-950 border-slate-800/90 shadow-2xl'
-            : 'bg-gradient-to-b from-white to-slate-50 border-slate-200 shadow-xl'
+          'glass-strong border-line'
         }`}
       >
         {/* Ambient glow */}
         <div
           className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full blur-3xl pointer-events-none transition-colors duration-700 ${
             phase === 'scanning' || phase === 'precheck'
-              ? 'bg-sky-500/20'
+              ? 'bg-accent/20'
               : activeScan?.verdict === 'WHITELIST_ACTIVE' || activeScan?.verdict === 'TOTAL_JAMMING'
-              ? 'bg-rose-500/15'
-              : 'bg-sky-500/10'
+              ? 'bg-danger/15'
+              : 'bg-accent/10'
           }`}
         />
 
@@ -508,15 +494,13 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
           <div
             className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium border mb-6 ${
               detectedConn?.vpn_detected
-                ? 'bg-amber-500/15 border-amber-500/35 text-amber-400'
-                : darkMode
-                ? 'bg-slate-950/80 border-slate-800 text-slate-300'
-                : 'bg-slate-100 border-slate-200 text-slate-700'
+                ? 'bg-warning/15 border-warning/35 text-warning'
+                : 'bg-surface-2 border-line text-secondary'
             }`}
           >
             <span
               className={`w-2 h-2 rounded-full ${
-                detectedConn?.vpn_detected ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'
+                detectedConn?.vpn_detected ? 'bg-warning animate-pulse' : 'bg-success'
               }`}
             />
             {detectedConn ? (
@@ -536,9 +520,9 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
           <div className="relative my-2 flex items-center justify-center">
             {(phase === 'scanning' || phase === 'precheck') && (
               <>
-                <span className="absolute w-48 h-48 rounded-full border-2 border-sky-400/40 animate-radar" />
+                <span className="absolute w-48 h-48 rounded-full border-2 border-accent/40 animate-radar" />
                 <span
-                  className="absolute w-48 h-48 rounded-full border border-cyan-400/30 animate-radar"
+                  className="absolute w-48 h-48 rounded-full border border-accent/30 animate-radar"
                   style={{ animationDelay: '0.8s' }}
                 />
               </>
@@ -551,8 +535,8 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               }
               className={`relative w-44 h-44 sm:w-48 sm:h-48 rounded-full flex flex-col items-center justify-center transition-all duration-300 active:scale-95 select-none shadow-2xl border-4 ${
                 phase === 'scanning' || phase === 'precheck'
-                  ? 'bg-gradient-to-b from-sky-500 to-blue-600 border-sky-300/60 text-white shadow-sky-500/30'
-                  : 'bg-gradient-to-b from-sky-400 via-sky-500 to-blue-600 hover:from-sky-300 hover:via-sky-400 hover:to-blue-500 border-sky-300/40 text-slate-950 shadow-sky-500/25 hover:shadow-sky-400/40'
+                  ? 'bg-gradient-to-b from-accent to-accent border-accent/60 text-white shadow-accent/30'
+                  : 'bg-gradient-to-b from-accent via-accent to-accent hover:from-accent hover:via-accent hover:to-accent border-accent/40 text-accent-contrast shadow-accent/25 hover:shadow-accent/40'
               }`}
             >
               {phase === 'precheck' ? (
@@ -594,7 +578,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             </button>
           </div>
 
-          <p className="text-xs sm:text-sm text-slate-400 mt-5 max-w-md">
+          <p className="text-xs sm:text-sm text-tertiary mt-5 max-w-md">
             Проверяет включён ли VPN, пингует {enabledSitesCount} российских и мировых ресурсов и
             определяет <strong>белые списки</strong>, <strong>глушение LTE</strong> или{' '}
             <strong>блокировки ТСПУ</strong>.
@@ -603,15 +587,15 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
           {/* Live Scanning Progress Bar */}
           {phase === 'scanning' && (
             <div className="w-full max-w-md mt-5">
-              <div className="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div className="h-2.5 w-full rounded-full bg-surface-3 overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-sky-400 via-cyan-400 to-emerald-400 transition-all duration-200"
+                  className="h-full bg-gradient-to-r from-accent via-accent to-success transition-all duration-200"
                   style={{
                     width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%`,
                   }}
                 />
               </div>
-              <div className="flex justify-between text-[11px] text-slate-400 mt-1.5 font-mono">
+              <div className="flex justify-between text-[11px] text-tertiary mt-1.5 font-mono">
                 <span>
                   ОК: {liveResults.filter((r) => r.status === 'ok' || r.status === 'slow').length}
                 </span>
@@ -629,17 +613,15 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div
             className={`w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border p-6 sm:p-7 shadow-2xl animate-in fade-in slide-in-from-bottom-4 ${
-              darkMode
-                ? 'bg-slate-900 border-amber-500/40 text-slate-100'
-                : 'bg-white border-amber-300 text-slate-900'
+              'bg-surface border-warning/40 text-primary'
             }`}
           >
             <div className="flex items-start gap-4 mb-4">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0">
-                <ShieldAlert className="w-6 h-6 text-amber-400" />
+              <div className="w-12 h-12 rounded-2xl bg-warning/15 border border-warning/35 flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-6 h-6 text-warning" />
               </div>
               <div>
-                <span className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 mb-1">
+                <span className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-warning/20 text-warning mb-1">
                   Обнаружен активный туннель
                 </span>
                 <h3 className="text-xl font-extrabold leading-snug">
@@ -650,30 +632,28 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
             <div
               className={`p-4 rounded-2xl border mb-4 text-xs space-y-1.5 ${
-                darkMode
-                  ? 'bg-slate-950/80 border-slate-800 text-slate-300'
-                  : 'bg-slate-50 border-slate-200 text-slate-700'
+                'bg-surface-2/80 border-line text-secondary'
               }`}
             >
               <div className="flex justify-between">
-                <span className="text-slate-400">Внешний IP-адрес:</span>
+                <span className="text-tertiary">Внешний IP-адрес:</span>
                 <span className="font-mono font-bold">{detectedConn.ip}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Локация узла:</span>
+                <span className="text-tertiary">Локация узла:</span>
                 <span className="font-semibold">
                   {detectedConn.country_name}
                   {detectedConn.city ? `, ${detectedConn.city}` : ''} ({detectedConn.country_code})
                 </span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-slate-400 shrink-0">Провайдер / ASN:</span>
+                <span className="text-tertiary shrink-0">Провайдер / ASN:</span>
                 <span className="font-semibold text-right truncate">
                   {detectedConn.isp} {detectedConn.asn ? `(${detectedConn.asn})` : ''}
                 </span>
               </div>
               {detectedConn.vpn_reasons.length > 0 && (
-                <div className="pt-2 mt-2 border-t border-slate-800/70 text-[11px] text-amber-400/90 space-y-1">
+                <div className="pt-2 mt-2 border-t border-line/70 text-[11px] text-warning/90 space-y-1">
                   {detectedConn.vpn_reasons.map((reason, i) => (
                     <div key={i}>• {reason}</div>
                   ))}
@@ -683,10 +663,10 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
             {phase === 'waiting_vpn_off' ? (
               <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-center gap-3">
-                  <RefreshCw className="w-5 h-5 text-sky-400 animate-spin shrink-0" />
+                <div className="p-4 rounded-2xl bg-accent/10 border border-accent/30 flex items-center gap-3">
+                  <RefreshCw className="w-5 h-5 text-accent animate-spin shrink-0" />
                   <div className="text-xs leading-relaxed">
-                    <div className="font-bold text-sky-300 text-sm">
+                    <div className="font-bold text-accent text-sm">
                       Ждём отключения VPN на телефоне...
                     </div>
                     Откройте шторку или настройки телефона и выключите VPN — приложение автоматически
@@ -698,7 +678,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmTurnedOffNow}
-                    className="w-full py-3.5 px-4 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2"
+                    className="w-full py-3.5 px-4 rounded-2xl bg-accent hover:bg-accent text-accent-contrast font-bold text-sm flex items-center justify-center gap-2"
                   >
                     <Play className="w-4 h-4" />
                     Я выключил — начать сейчас
@@ -707,9 +687,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                     type="button"
                     onClick={handleProceedWithVpn}
                     className={`w-full py-3.5 px-4 rounded-2xl border font-semibold text-sm flex items-center justify-center gap-2 ${
-                      darkMode
-                        ? 'border-slate-700 hover:bg-slate-800 text-slate-200'
-                        : 'border-slate-300 hover:bg-slate-100 text-slate-800'
+                      'border-line-strong hover:bg-surface-3 text-secondary'
                     }`}
                   >
                     Всё равно проверить с VPN
@@ -718,7 +696,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               </div>
             ) : (
               <>
-                <p className="text-sm text-slate-400 leading-relaxed mb-5">
+                <p className="text-sm text-tertiary leading-relaxed mb-5">
                   Чтобы узнать, включены ли <strong>белые списки</strong> или глушат ли интернет у
                   вашего оператора, рекомендуется отключить VPN. Либо вы можете проверить, как
                   открываются сайты прямо через этот VPN.
@@ -728,7 +706,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                   <button
                     type="button"
                     onClick={handleWaitForVpnOff}
-                    className="w-full py-3.5 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/15 transition-all"
+                    className="w-full py-3.5 px-4 rounded-2xl bg-warning hover:bg-warning text-accent-contrast font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-warning/15 transition-all"
                   >
                     <PowerOff className="w-4 h-4" />
                     Выключить VPN и проверить сеть оператора
@@ -737,7 +715,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                   <button
                     type="button"
                     onClick={handleProceedWithVpn}
-                    className="w-full py-3.5 px-4 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+                    className="w-full py-3.5 px-4 rounded-2xl bg-accent/15 hover:bg-accent/25 border border-accent/35 text-accent font-bold text-sm flex items-center justify-center gap-2 transition-all"
                   >
                     <ShieldCheck className="w-4 h-4" />
                     Проверить доступ к сайтам с включённым VPN
@@ -746,7 +724,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                   <button
                     type="button"
                     onClick={handleCancelScan}
-                    className="w-full py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200"
+                    className="w-full py-2.5 text-xs font-medium text-tertiary hover:text-secondary"
                   >
                     Отмена
                   </button>
@@ -764,7 +742,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             <div className="flex items-start gap-4">
               <div
                 className={`w-13 h-13 p-3 rounded-2xl border shrink-0 ${
-                  darkMode ? 'bg-slate-950/60 border-white/10' : 'bg-white border-black/10'
+                  'glass'
                 }`}
               >
                 <VerdictIcon className={`w-7 h-7 ${vStyle.iconColor}`} />
@@ -785,7 +763,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                       ? 'ФИЛЬТРАЦИЯ ТСПУ'
                       : 'БЕЛЫХ СПИСКОВ НЕТ'}
                   </span>
-                  <span className="text-xs text-slate-400 font-mono">
+                  <span className="text-xs text-tertiary font-mono">
                     {new Date(activeScan.created_at).toLocaleString('ru-RU', {
                       day: '2-digit',
                       month: '2-digit',
@@ -794,7 +772,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                     })}
                   </span>
                   {activeScan.vpn_detected && (
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent/20 text-accent border border-accent/30">
                       Проверено с VPN ({activeScan.country_code})
                     </span>
                   )}
@@ -805,7 +783,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                 </h2>
                 <p
                   className={`text-sm mt-1.5 leading-relaxed max-w-3xl ${
-                    darkMode ? 'text-slate-300' : 'text-slate-700'
+                    'text-secondary'
                   }`}
                 >
                   {activeScan.verdict_summary}
@@ -819,15 +797,13 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                 type="button"
                 onClick={handleCopyTelegramReport}
                 className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all ${
-                  darkMode
-                    ? 'bg-slate-950/70 border-slate-700/80 hover:bg-slate-900 text-slate-200'
-                    : 'bg-white border-slate-300 hover:bg-slate-50 text-slate-800'
+                  'bg-surface-2/70 border-line-strong hover:bg-surface text-secondary'
                 }`}
               >
                 {copiedReport ? (
-                  <Check className="w-4 h-4 text-emerald-400" />
+                  <Check className="w-4 h-4 text-success" />
                 ) : (
-                  <Copy className="w-4 h-4 text-sky-400" />
+                  <Copy className="w-4 h-4 text-accent" />
                 )}
                 {copiedReport ? 'Скопировано!' : 'Отчёт для Telegram'}
               </button>
@@ -838,7 +814,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onQuickReportIncident(activeScan)}
-                  className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500 hover:bg-rose-400 text-white flex items-center gap-1.5 shadow-lg shadow-rose-500/20 transition-all"
+                  className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-danger hover:bg-danger text-white flex items-center gap-1.5 shadow-lg shadow-danger/20 transition-all"
                 >
                   <Send className="w-3.5 h-3.5" />
                   Сообщить о сбое в регионе
@@ -851,19 +827,19 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
             <div
               className={`p-3.5 rounded-2xl border ${
-                darkMode ? 'bg-slate-950/60 border-white/10' : 'bg-white/80 border-slate-200'
+                'glass'
               }`}
             >
-              <div className="text-[11px] text-slate-400 font-medium">🇷🇺 Белый список РФ</div>
+              <div className="text-[11px] text-tertiary font-medium">🇷🇺 Белый список РФ</div>
               <div className="flex items-baseline justify-between mt-1">
-                <span className="text-2xl font-black font-mono text-sky-400">
+                <span className="text-2xl font-black font-mono text-accent">
                   {activeScan.ru_ok_pct}%
                 </span>
-                <span className="text-[11px] text-slate-400">Перечень Минцифры</span>
+                <span className="text-[11px] text-tertiary">Перечень Минцифры</span>
               </div>
-              <div className="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden">
+              <div className="h-1.5 rounded-full bg-surface-3 mt-2 overflow-hidden">
                 <div
-                  className="h-full bg-sky-400 rounded-full"
+                  className="h-full bg-accent rounded-full"
                   style={{ width: `${activeScan.ru_ok_pct}%` }}
                 />
               </div>
@@ -871,34 +847,34 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
             <div
               className={`p-3.5 rounded-2xl border ${
-                darkMode ? 'bg-slate-950/60 border-white/10' : 'bg-white/80 border-slate-200'
+                'glass'
               }`}
             >
-              <div className="text-[11px] text-slate-400 font-medium">
+              <div className="text-[11px] text-tertiary font-medium">
                 🌐 Нейтральные (не заблокированы)
               </div>
               <div className="flex items-baseline justify-between mt-1">
                 <span
                   className={`text-2xl font-black font-mono ${
                     activeScan.global_ok_pct <= 30
-                      ? 'text-rose-400'
+                      ? 'text-danger'
                       : activeScan.global_ok_pct < 70
-                      ? 'text-amber-400'
-                      : 'text-emerald-400'
+                      ? 'text-warning'
+                      : 'text-success'
                   }`}
                 >
                   {activeScan.global_ok_pct}%
                 </span>
-                <span className="text-[11px] text-slate-400">Google / Wiki / GitHub</span>
+                <span className="text-[11px] text-tertiary">Google / Wiki / GitHub</span>
               </div>
-              <div className="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden">
+              <div className="h-1.5 rounded-full bg-surface-3 mt-2 overflow-hidden">
                 <div
                   className={`h-full rounded-full ${
                     activeScan.global_ok_pct <= 30
-                      ? 'bg-rose-500'
+                      ? 'bg-danger'
                       : activeScan.global_ok_pct < 70
-                      ? 'bg-amber-400'
-                      : 'bg-emerald-400'
+                      ? 'bg-warning'
+                      : 'bg-success'
                   }`}
                   style={{ width: `${activeScan.global_ok_pct}%` }}
                 />
@@ -907,26 +883,26 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
             <div
               className={`p-3.5 rounded-2xl border ${
-                darkMode ? 'bg-slate-950/60 border-white/10' : 'bg-white/80 border-slate-200'
+                'glass'
               }`}
             >
-              <div className="text-[11px] text-slate-400 font-medium">🚫 Заблокированы РКН</div>
+              <div className="text-[11px] text-tertiary font-medium">🚫 Заблокированы РКН</div>
               <div className="flex items-baseline justify-between mt-1">
                 <span
                   className={`text-2xl font-black font-mono ${
                     activeScan.dpi_ok_pct < 40
-                      ? 'text-amber-400'
-                      : 'text-emerald-400'
+                      ? 'text-warning'
+                      : 'text-success'
                   }`}
                 >
                   {activeScan.dpi_ok_pct}%
                 </span>
-                <span className="text-[11px] text-slate-400">YouTube / Discord / IG</span>
+                <span className="text-[11px] text-tertiary">YouTube / Discord / IG</span>
               </div>
-              <div className="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden">
+              <div className="h-1.5 rounded-full bg-surface-3 mt-2 overflow-hidden">
                 <div
                   className={`h-full rounded-full ${
-                    activeScan.dpi_ok_pct < 40 ? 'bg-amber-400' : 'bg-emerald-400'
+                    activeScan.dpi_ok_pct < 40 ? 'bg-warning' : 'bg-success'
                   }`}
                   style={{ width: `${activeScan.dpi_ok_pct}%` }}
                 />
@@ -935,22 +911,22 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
             <div
               className={`p-3.5 rounded-2xl border ${
-                darkMode ? 'bg-slate-950/60 border-white/10' : 'bg-white/80 border-slate-200'
+                'glass'
               }`}
             >
-              <div className="text-[11px] text-slate-400 font-medium">⚡ Сводка доступности</div>
+              <div className="text-[11px] text-tertiary font-medium">⚡ Сводка доступности</div>
               <div className="flex items-baseline justify-between mt-1">
                 <span className="text-2xl font-black font-mono">
                   {activeScan.ok_sites + activeScan.slow_sites}
-                  <span className="text-sm text-slate-400 font-normal">
+                  <span className="text-sm text-tertiary font-normal">
                     /{activeScan.total_sites}
                   </span>
                 </span>
-                <span className="text-xs font-mono text-sky-400">
+                <span className="text-xs font-mono text-accent">
                   ~{activeScan.avg_latency_ms} мс
                 </span>
               </div>
-              <div className="text-[11px] text-slate-400 mt-2 truncate">
+              <div className="text-[11px] text-tertiary mt-2 truncate">
                 {activeScan.carrier_label}
               </div>
             </div>
@@ -969,16 +945,14 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                     : 'Добавить пометку к замеру (напр. «МТС 4G на улице»)...'
                 }
                 className={`flex-1 px-3 py-1.5 rounded-xl border text-xs ${
-                  darkMode
-                    ? 'bg-slate-950/70 border-slate-700/80 text-white placeholder:text-slate-500'
-                    : 'bg-white border-slate-300 text-slate-900'
+                  'bg-surface-2/70 border-line-strong text-primary placeholder:text-tertiary'
                 }`}
               />
               {quickNote.trim() && (
                 <button
                   type="submit"
                   disabled={savingNote}
-                  className="px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs"
+                  className="px-3 py-1.5 rounded-xl bg-accent text-accent-contrast font-bold text-xs"
                 >
                   Сохранить
                 </button>
@@ -988,7 +962,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             <button
               type="button"
               onClick={() => setShowTips((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400 hover:text-sky-300"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:text-accent"
             >
               <HelpCircle className="w-4 h-4" />
               <span>Памятка: что делать при белых списках и глушении?</span>
@@ -999,26 +973,24 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
           {showTips && (
             <div
               className={`mt-3 p-4 rounded-2xl border text-xs leading-relaxed grid sm:grid-cols-3 gap-4 ${
-                darkMode
-                  ? 'bg-slate-950/80 border-slate-800 text-slate-300'
-                  : 'bg-white border-slate-200 text-slate-700'
+                'bg-surface-2/80 border-line text-secondary'
               }`}
             >
               <div>
-                <div className="font-bold text-rose-400 mb-1">1. Если включены «Белые списки»</div>
+                <div className="font-bold text-danger mb-1">1. Если включены «Белые списки»</div>
                 Прямые подключения к зарубежным IP (обычный VPN в Нидерландах/Германии) не установят
                 даже TCP-соединение. Работают проводной домашний Wi-Fi (обычно шатдаун вводят только
                 на мобильных сетях) либо каскадные туннели через российскую облачную ноду (Яндекс /
                 VK / Selectel → Зарубеж).
               </div>
               <div>
-                <div className="font-bold text-amber-400 mb-1">2. Если блокировки ТСПУ / DPI</div>
+                <div className="font-bold text-warning mb-1">2. Если блокировки ТСПУ / DPI</div>
                 Когда глобальные сайты работают, а не грузятся YouTube, Discord или звонки — помогает
                 протокол с маскировкой TLS/UDP: <strong>VLESS + XTLS-Reality</strong>,{' '}
                 <strong>AmneziaWG</strong> или <strong>Hysteria2</strong>.
               </div>
               <div>
-                <div className="font-bold text-sky-400 mb-1">3. Если не открываются Госуслуги</div>
+                <div className="font-bold text-accent mb-1">3. Если не открываются Госуслуги</div>
                 При включённом зарубежном VPN российские банки и Госуслуги могут не пускать трафик.
                 Настройте раздельное туннелирование (Routing Rules: домены <code>.ru</code> и{' '}
                 <code>gosuslugi.ru</code> — напрямую).
@@ -1032,39 +1004,39 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
       {activeScan && phase !== 'scanning' && roleGroups.ru.total + roleGroups.neutral.total > 0 && (
         <div
           className={`rounded-3xl border p-5 sm:p-6 space-y-4 ${
-            darkMode ? 'bg-slate-900/60 border-slate-800/80' : 'bg-white border-slate-200 shadow-sm'
+            'surface border-line shadow-card'
           }`}
         >
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
             <div>
               <h3 className="text-base sm:text-lg font-bold">Что именно проверялось</h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-tertiary mt-0.5">
                 Три независимые группы: перечень Минцифры, нейтральные (не заблокированные)
                 сайты и сервисы, заблокированные РКН. Диагноз ставится по первым двум.
               </p>
             </div>
-            <span className="text-[11px] text-slate-500 shrink-0">
+            <span className="text-[11px] text-tertiary shrink-0">
               Всего узлов: {displayedResults.length}
             </span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
             {/* 1. Белый список */}
-            <div className="rounded-2xl border border-sky-500/30 bg-sky-500/5 p-4">
+            <div className="rounded-2xl border border-accent/30 bg-accent/5 p-4">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-extrabold uppercase tracking-wide text-sky-300">
+                <div className="text-xs font-extrabold uppercase tracking-wide text-accent">
                   🇷🇺 Белый список РФ
                 </div>
-                <div className="text-sm font-black font-mono text-sky-300">
+                <div className="text-sm font-black font-mono text-accent">
                   {roleGroups.ru.ok}/{roleGroups.ru.total}
                 </div>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-[11px] text-tertiary mt-1">
                 Перечень Минцифры — должен открываться даже при отключениях мобильного интернета.
               </p>
-              <div className="h-1.5 rounded-full bg-slate-800 mt-2.5 overflow-hidden">
+              <div className="h-1.5 rounded-full bg-surface-3 mt-2.5 overflow-hidden">
                 <div
-                  className="h-full bg-sky-400 rounded-full"
+                  className="h-full bg-accent rounded-full"
                   style={{ width: `${roleGroups.ru.pct}%` }}
                 />
               </div>
@@ -1072,12 +1044,12 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                 {roleGroups.ru.items.slice(0, 12).map((r, i) => (
                   <div key={`ru-${r.domain}-${i}`} className="flex items-center gap-1.5 text-[11px]">
                     {r.status === 'blocked' ? (
-                      <XCircle className="w-3 h-3 text-rose-400 shrink-0" />
+                      <XCircle className="w-3 h-3 text-danger shrink-0" />
                     ) : (
-                      <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-3 h-3 text-success shrink-0" />
                     )}
-                    <span className="truncate text-slate-300">{r.name}</span>
-                    <span className="ml-auto font-mono text-slate-500 shrink-0">
+                    <span className="truncate text-secondary">{r.name}</span>
+                    <span className="ml-auto font-mono text-tertiary shrink-0">
                       {r.latency_ms ? `${r.latency_ms}мс` : '—'}
                     </span>
                   </div>
@@ -1089,30 +1061,30 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             <div
               className={`rounded-2xl border p-4 ${
                 roleGroups.neutral.pct <= 40
-                  ? 'border-rose-500/40 bg-rose-500/5'
-                  : 'border-emerald-500/30 bg-emerald-500/5'
+                  ? 'border-danger/40 bg-danger/5'
+                  : 'border-success/30 bg-success/5'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div
                   className={`text-xs font-extrabold uppercase tracking-wide ${
-                    roleGroups.neutral.pct <= 40 ? 'text-rose-300' : 'text-emerald-300'
+                    roleGroups.neutral.pct <= 40 ? 'text-danger' : 'text-success'
                   }`}
                 >
                   🌐 Нейтральные (не заблокированы)
                 </div>
-                <div className="text-sm font-black font-mono text-slate-200">
+                <div className="text-sm font-black font-mono text-secondary">
                   {roleGroups.neutral.ok}/{roleGroups.neutral.total}
                 </div>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-[11px] text-tertiary mt-1">
                 Google, Википедия, GitHub, Cloudflare, Steam — в РФ не заблокированы. Если они
                 лежат, значит режут интернет целиком.
               </p>
-              <div className="h-1.5 rounded-full bg-slate-800 mt-2.5 overflow-hidden">
+              <div className="h-1.5 rounded-full bg-surface-3 mt-2.5 overflow-hidden">
                 <div
                   className={`h-full rounded-full ${
-                    roleGroups.neutral.pct <= 40 ? 'bg-rose-500' : 'bg-emerald-400'
+                    roleGroups.neutral.pct <= 40 ? 'bg-danger' : 'bg-success'
                   }`}
                   style={{ width: `${roleGroups.neutral.pct}%` }}
                 />
@@ -1121,14 +1093,14 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                 {roleGroups.neutral.items.slice(0, 12).map((r, i) => (
                   <div key={`n-${r.domain}-${i}`} className="flex items-center gap-1.5 text-[11px]">
                     {r.status === 'blocked' ? (
-                      <XCircle className="w-3 h-3 text-rose-400 shrink-0" />
+                      <XCircle className="w-3 h-3 text-danger shrink-0" />
                     ) : r.status === 'slow' ? (
-                      <Clock className="w-3 h-3 text-amber-400 shrink-0" />
+                      <Clock className="w-3 h-3 text-warning shrink-0" />
                     ) : (
-                      <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-3 h-3 text-success shrink-0" />
                     )}
-                    <span className="truncate text-slate-300">{r.name}</span>
-                    <span className="ml-auto font-mono text-slate-500 shrink-0">
+                    <span className="truncate text-secondary">{r.name}</span>
+                    <span className="ml-auto font-mono text-tertiary shrink-0">
                       {r.latency_ms ? `${r.latency_ms}мс` : '—'}
                     </span>
                   </div>
@@ -1137,16 +1109,16 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             </div>
 
             {/* 3. Заблокированные РКН */}
-            <div className="rounded-2xl border border-violet-500/30 bg-violet-500/5 p-4">
+            <div className="rounded-2xl border border-accent-2/30 bg-accent-2/5 p-4">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-extrabold uppercase tracking-wide text-violet-300">
+                <div className="text-xs font-extrabold uppercase tracking-wide text-accent-2">
                   🚫 Заблокированы РКН
                 </div>
-                <div className="text-sm font-black font-mono text-violet-300">
+                <div className="text-sm font-black font-mono text-accent-2">
                   {roleGroups.blocked.ok}/{roleGroups.blocked.total}
                 </div>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-[11px] text-tertiary mt-1">
                 YouTube, Discord, Instagram, WhatsApp… Без VPN не открываются всегда — поэтому
                 их падение НЕ означает белый список.
               </p>
@@ -1159,8 +1131,8 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                     key={`b-${r.domain}-${i}`}
                     className={`text-[10px] px-1.5 py-0.5 rounded border ${
                       r.status === 'blocked'
-                        ? 'border-rose-500/30 text-rose-300 bg-rose-500/10'
-                        : 'border-emerald-500/30 text-emerald-300 bg-emerald-500/10'
+                        ? 'border-danger/30 text-danger bg-danger/10'
+                        : 'border-success/30 text-success bg-success/10'
                     }`}
                     title={r.domain}
                   >
@@ -1168,7 +1140,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                   </span>
                 ))}
               </div>
-              <div className="text-[10px] text-slate-500 mt-2">
+              <div className="text-[10px] text-tertiary mt-2">
                 Открылись через VPN: {roleGroups.blocked.ok} из {roleGroups.blocked.total}
               </div>
             </div>
@@ -1177,15 +1149,15 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
           {/* Итоговый вывод */}
           <div
             className={`rounded-2xl border p-3.5 flex flex-col sm:flex-row sm:items-center gap-3 ${
-              darkMode ? 'bg-slate-950/70 border-slate-800' : 'bg-slate-50 border-slate-200'
+              'surface-2 border-line'
             }`}
           >
-            <div className="text-xs leading-relaxed text-slate-300 flex-1">
-              <span className="font-extrabold text-slate-100">Вывод: </span>
+            <div className="text-xs leading-relaxed text-secondary flex-1">
+              <span className="font-extrabold text-primary">Вывод: </span>
               {roleGroups.ru.pct >= 45 && roleGroups.neutral.pct <= 40 && !activeScan.vpn_detected && (
                 <>
                   российские сервисы открываются, а нейтральный зарубежный интернет режется —{' '}
-                  <span className="text-rose-400 font-bold">это режим белых списков</span>.
+                  <span className="text-danger font-bold">это режим белых списков</span>.
                 </>
               )}
               {(roleGroups.ru.pct < 45 || roleGroups.neutral.total === 0) &&
@@ -1193,7 +1165,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                 roleGroups.ru.pct < 45 && (
                   <>
                     не открывается почти всё, включая сайты РФ —{' '}
-                    <span className="text-rose-400 font-bold">
+                    <span className="text-danger font-bold">
                       похоже на глушение сети / шатдаун
                     </span>
                     .
@@ -1203,14 +1175,14 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                 <>
                   нейтральный интернет открыт, значит белых списков нет; недоступны только
                   сервисы из реестра РКН —{' '}
-                  <span className="text-amber-400 font-bold">работает обычная фильтрация ТСПУ</span>
+                  <span className="text-warning font-bold">работает обычная фильтрация ТСПУ</span>
                   .
                 </>
               )}
               {roleGroups.neutral.pct >= 65 && roleGroups.blocked.pct >= 70 && (
                 <>
                   доступно всё, включая заблокированные сервисы —{' '}
-                  <span className="text-emerald-400 font-bold">
+                  <span className="text-success font-bold">
                     либо VPN включён, либо сеть без ограничений
                   </span>
                   .
@@ -1220,7 +1192,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             <button
               type="button"
               onClick={onNavigateSites}
-              className="shrink-0 text-[11px] font-bold px-3 py-2 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-300 hover:bg-sky-500/25"
+              className="shrink-0 text-[11px] font-bold px-3 py-2 rounded-xl bg-accent/15 border border-accent/30 text-accent hover:bg-accent/25"
             >
               Открыть каталог статусов →
             </button>
@@ -1232,20 +1204,20 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
       <div className="grid sm:grid-cols-3 gap-3">
         <div
           className={`p-4 rounded-2xl border flex items-start gap-3 ${
-            darkMode ? 'bg-slate-900/60 border-slate-800/80' : 'bg-white border-slate-200'
+            'surface border-line'
           }`}
         >
-          <div className="p-2 rounded-xl bg-sky-500/10 text-sky-400">
+          <div className="p-2 rounded-xl bg-accent/10 text-accent">
             <Server className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <div className="text-xs font-bold">Маршрут и ASN</div>
-            <div className="text-xs text-slate-400 truncate mt-0.5">
+            <div className="text-xs text-tertiary truncate mt-0.5">
               {detectedConn
                 ? `${detectedConn.isp} ${detectedConn.asn ? `• ${detectedConn.asn}` : ''}`
                 : 'Ожидание замера'}
             </div>
-            <div className="text-[11px] text-sky-400 mt-1">
+            <div className="text-[11px] text-accent mt-1">
               {detectedConn?.is_hosting
                 ? 'Обнаружен серверный хостинг / VPS'
                 : 'Потребительская сеть оператора'}
@@ -1255,20 +1227,20 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
         <div
           className={`p-4 rounded-2xl border flex items-start gap-3 ${
-            darkMode ? 'bg-slate-900/60 border-slate-800/80' : 'bg-white border-slate-200'
+            'surface border-line'
           }`}
         >
-          <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400">
+          <div className="p-2 rounded-xl bg-success/10 text-success">
             <Eye className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <div className="text-xs font-bold">Утечка WebRTC / Split-Tunnel</div>
-            <div className="text-xs text-slate-400 truncate mt-0.5">
+            <div className="text-xs text-tertiary truncate mt-0.5">
               {detectedConn?.split_tunnel
                 ? 'Разные IP в HTTP и WebRTC!'
                 : 'Утечек реального IP через WebRTC нет'}
             </div>
-            <div className="text-[11px] text-emerald-400 mt-1">
+            <div className="text-[11px] text-success mt-1">
               Часовой пояс: {Intl.DateTimeFormat().resolvedOptions().timeZone}
             </div>
           </div>
@@ -1276,15 +1248,15 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
         <div
           className={`p-4 rounded-2xl border flex items-start gap-3 ${
-            darkMode ? 'bg-slate-900/60 border-slate-800/80' : 'bg-white border-slate-200'
+            'surface border-line'
           }`}
         >
-          <div className="p-2 rounded-xl bg-violet-500/10 text-violet-400">
+          <div className="p-2 rounded-xl bg-accent-2/10 text-accent-2">
             <Activity className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <div className="text-xs font-bold">Статус Cloudflare & YouTube GGC</div>
-            <div className="text-xs text-slate-400 mt-0.5">
+            <div className="text-xs text-tertiary mt-0.5">
               {(() => {
                 const cf = displayedResults.find((r) => r.domain === 'cloudflare.com');
                 const ggc = displayedResults.find((r) => r.domain === 'googlevideo.com');
@@ -1294,7 +1266,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                 }`;
               })()}
             </div>
-            <div className="text-[11px] text-violet-400 mt-1 flex items-center gap-1">
+            <div className="text-[11px] text-accent-2 mt-1 flex items-center gap-1">
               <Lock className="w-3 h-3" /> HTTPS / TLS проверка из браузера
             </div>
           </div>
@@ -1305,7 +1277,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
       {displayedResults.length > 0 && (
         <div
           className={`rounded-3xl border p-5 sm:p-6 ${
-            darkMode ? 'bg-slate-900/60 border-slate-800/80' : 'bg-white border-slate-200 shadow-sm'
+            'surface border-line shadow-card'
           }`}
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
@@ -1313,7 +1285,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               <h3 className="text-base sm:text-lg font-bold">
                 Детальная доступность сайтов ({displayedResults.length})
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-tertiary">
                 Сравнение по 6 категориям: если зелёный только «Белый список РФ», значит внешний
                 интернет отрезан
               </p>
@@ -1322,7 +1294,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             <button
               type="button"
               onClick={onNavigateSites}
-              className="text-xs font-semibold text-sky-400 hover:text-sky-300 self-start sm:self-auto"
+              className="text-xs font-semibold text-accent hover:text-accent self-start sm:self-auto"
             >
               Настроить список сайтов →
             </button>
@@ -1337,10 +1309,8 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                 onClick={() => setSiteFilter(siteFilter === cat.key ? 'all' : cat.key)}
                 className={`p-3.5 rounded-2xl border text-left transition-all ${
                   siteFilter === cat.key
-                    ? 'border-sky-500 bg-sky-500/10'
-                    : darkMode
-                    ? 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
-                    : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                    ? 'border-accent bg-accent/10'
+                    : 'bg-surface-2/60 border-line hover:border-line-strong'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs font-bold mb-1.5">
@@ -1348,23 +1318,23 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                   <span
                     className={`font-mono ${
                       cat.pct >= 75
-                        ? 'text-emerald-400'
+                        ? 'text-success'
                         : cat.pct >= 35
-                        ? 'text-amber-400'
-                        : 'text-rose-400'
+                        ? 'text-warning'
+                        : 'text-danger'
                     }`}
                   >
                     {cat.ok}/{cat.total} ({cat.pct}%)
                   </span>
                 </div>
-                <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div className="h-1.5 rounded-full bg-surface-3 overflow-hidden">
                   <div
                     className={`h-full transition-all duration-300 ${
                       cat.pct >= 75
-                        ? 'bg-emerald-400'
+                        ? 'bg-success'
                         : cat.pct >= 35
-                        ? 'bg-amber-400'
-                        : 'bg-rose-500'
+                        ? 'bg-warning'
+                        : 'bg-danger'
                     }`}
                     style={{ width: `${cat.pct}%` }}
                   />
@@ -1380,10 +1350,8 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               onClick={() => setSiteFilter('all')}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
                 siteFilter === 'all'
-                  ? 'bg-sky-500 text-slate-950 border-sky-400'
-                  : darkMode
-                  ? 'bg-slate-950 border-slate-800 text-slate-400'
-                  : 'bg-slate-100 border-slate-200 text-slate-600'
+                  ? 'bg-accent text-accent-contrast border-accent'
+                  : 'bg-surface-2 border-line text-tertiary'
               }`}
             >
               Все ({displayedResults.length})
@@ -1393,10 +1361,8 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               onClick={() => setSiteFilter('blocked')}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
                 siteFilter === 'blocked'
-                  ? 'bg-rose-500 text-white border-rose-400'
-                  : darkMode
-                  ? 'bg-slate-950 border-slate-800 text-rose-400'
-                  : 'bg-rose-50 border-rose-200 text-rose-600'
+                  ? 'bg-danger text-white border-danger'
+                  : 'bg-surface-2 border-line text-danger'
               }`}
             >
               Недоступны ({displayedResults.filter((r) => r.status === 'blocked').length})
@@ -1406,10 +1372,8 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               onClick={() => setSiteFilter('ok')}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
                 siteFilter === 'ok'
-                  ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                  : darkMode
-                  ? 'bg-slate-950 border-slate-800 text-emerald-400'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                  ? 'bg-success text-accent-contrast border-success'
+                  : 'bg-surface-2 border-line text-success'
               }`}
             >
               Доступны (
@@ -1427,29 +1391,23 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                   key={`${item.domain}-${idx}`}
                   className={`px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
                     isOk
-                      ? darkMode
-                        ? 'bg-slate-950/60 border-slate-800/90'
-                        : 'bg-slate-50/70 border-slate-200'
+                      ? 'bg-surface-2/60 border-line'
                       : isSlow
-                      ? darkMode
-                        ? 'bg-amber-950/25 border-amber-500/30'
-                        : 'bg-amber-50 border-amber-200'
-                      : darkMode
-                      ? 'bg-rose-950/25 border-rose-500/30'
-                      : 'bg-rose-50/70 border-rose-200'
+                      ? 'bg-warning/25 border-warning/30'
+                      : 'bg-danger/25 border-danger/30'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     {isOk ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                     ) : isSlow ? (
-                      <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                      <Clock className="w-4 h-4 text-warning shrink-0" />
                     ) : (
-                      <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                      <XCircle className="w-4 h-4 text-danger shrink-0" />
                     )}
                     <div className="min-w-0">
                       <div className="text-xs font-bold truncate">{item.name}</div>
-                      <div className="text-[11px] text-slate-400 font-mono truncate">
+                      <div className="text-[11px] text-tertiary font-mono truncate">
                         {item.domain}
                       </div>
                     </div>
@@ -1457,15 +1415,15 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
                   <div className="text-right shrink-0">
                     {isOk ? (
-                      <span className="text-xs font-mono font-semibold text-emerald-400">
+                      <span className="text-xs font-mono font-semibold text-success">
                         {item.latency_ms} мс
                       </span>
                     ) : isSlow ? (
-                      <span className="text-xs font-mono font-semibold text-amber-400">
+                      <span className="text-xs font-mono font-semibold text-warning">
                         {item.latency_ms} мс
                       </span>
                     ) : (
-                      <span className="text-[11px] font-bold text-rose-400">Блок / Таймаут</span>
+                      <span className="text-[11px] font-bold text-danger">Блок / Таймаут</span>
                     )}
                   </div>
                 </div>

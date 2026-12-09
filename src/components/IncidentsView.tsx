@@ -25,7 +25,6 @@ interface IncidentsViewProps {
   setIncidents: React.Dispatch<React.SetStateAction<Incident[]>>;
   prefillFromScan: ScanRecord | null;
   onClearPrefill: () => void;
-  darkMode: boolean;
   showToast: (type: 'success' | 'error' | 'warning' | 'info', msg: string) => void;
 }
 
@@ -35,23 +34,23 @@ const INCIDENT_TYPES: Record<
 > = {
   whitelist: {
     label: 'Белые списки (доступен только Рунет)',
-    color: 'bg-rose-500/15 text-rose-400 border-rose-500/35',
+    color: 'bg-danger/15 text-danger border-danger/35',
   },
   mobile_shutdown: {
     label: 'Шатдаун / Глушение мобильного 4G',
-    color: 'bg-red-500/15 text-red-400 border-red-500/35',
+    color: 'bg-danger/15 text-danger border-danger/35',
   },
   cdn_block: {
     label: 'Блок подсетей Cloudflare / AWS / Hetzner',
-    color: 'bg-orange-500/15 text-orange-400 border-orange-500/35',
+    color: 'bg-warning/15 text-warning border-warning/35',
   },
   vpn_block: {
     label: 'Блокировка протоколов VPN на ТСПУ',
-    color: 'bg-amber-500/15 text-amber-400 border-amber-500/35',
+    color: 'bg-warning/15 text-warning border-warning/35',
   },
   dpi_wave: {
     label: 'Волна замедления ТСПУ / DPI',
-    color: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/35',
+    color: 'bg-warning/15 text-warning border-warning/35',
   },
 };
 
@@ -61,7 +60,6 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
   setIncidents,
   prefillFromScan,
   onClearPrefill,
-  darkMode,
   showToast,
 }) => {
   const [regionFilter, setRegionFilter] = useState('all');
@@ -258,7 +256,7 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
           <h1 className="text-2xl font-black tracking-tight">
             Сводка шатдаунов и «белых списков» по РФ
           </h1>
-          <p className="text-sm text-slate-400 mt-0.5">
+          <p className="text-sm text-tertiary mt-0.5">
             Оперативный мониторинг регионов, где сейчас глушат мобильный интернет или ввели белые
             списки
           </p>
@@ -267,7 +265,7 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
         <button
           type="button"
           onClick={openCreate}
-          className="px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-rose-500/20 self-start sm:self-auto"
+          className="px-4 py-2.5 rounded-xl bg-danger hover:bg-danger text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-danger/20 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           Сообщить о сбое
@@ -278,44 +276,44 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div
           className={`p-4 rounded-2xl border ${
-            darkMode ? 'bg-rose-950/30 border-rose-500/30' : 'bg-rose-50 border-rose-200'
+            'bg-danger/10 border-danger/30'
           }`}
         >
-          <div className="text-xs text-rose-400 font-bold uppercase tracking-wider">
+          <div className="text-xs text-danger font-bold uppercase tracking-wider">
             Режим Белых списков
           </div>
           <div className="text-2xl font-black font-mono mt-1">{whitelistRegionsCount} рег.</div>
-          <div className="text-xs text-slate-400 mt-0.5">
+          <div className="text-xs text-tertiary mt-0.5">
             Открываются только сервисы РФ, внешний трафик отрезан
           </div>
         </div>
 
         <div
           className={`p-4 rounded-2xl border ${
-            darkMode ? 'bg-amber-950/30 border-amber-500/30' : 'bg-amber-50 border-amber-200'
+            'bg-warning/10 border-warning/30'
           }`}
         >
-          <div className="text-xs text-amber-400 font-bold uppercase tracking-wider">
+          <div className="text-xs text-warning font-bold uppercase tracking-wider">
             Шатдаун мобильной сети
           </div>
           <div className="text-2xl font-black font-mono mt-1">{shutdownRegionsCount} рег.</div>
-          <div className="text-xs text-slate-400 mt-0.5">
+          <div className="text-xs text-tertiary mt-0.5">
             Отключение 4G/LTE или сброс базовых станций в 2G EDGE
           </div>
         </div>
 
         <div
           className={`p-4 rounded-2xl border ${
-            darkMode ? 'bg-slate-900/70 border-slate-800' : 'bg-white border-slate-200'
+            'surface border-line'
           }`}
         >
-          <div className="text-xs text-sky-400 font-bold uppercase tracking-wider">
+          <div className="text-xs text-accent font-bold uppercase tracking-wider">
             Подтверждений за сутки
           </div>
           <div className="text-2xl font-black font-mono mt-1">
             {incidents.reduce((sum, i) => sum + i.upvotes, 0)}
           </div>
-          <div className="text-xs text-slate-400 mt-0.5">
+          <div className="text-xs text-tertiary mt-0.5">
             Всего активных инцидентов: {activeList.length}
           </div>
         </div>
@@ -324,16 +322,14 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
       {/* Filters */}
       <div
         className={`p-3.5 rounded-2xl border flex flex-wrap items-center gap-3 ${
-          darkMode ? 'bg-slate-900/70 border-slate-800/80' : 'bg-white border-slate-200'
+          'surface border-line'
         }`}
       >
         <select
           value={regionFilter}
           onChange={(e) => setRegionFilter(e.target.value)}
           className={`px-3 py-2 rounded-xl border text-xs sm:text-sm ${
-            darkMode
-              ? 'bg-slate-950 border-slate-800 text-slate-200'
-              : 'bg-slate-50 border-slate-200 text-slate-800'
+            'bg-surface-2 border-line text-secondary'
           }`}
         >
           <option value="all">Все регионы ({incidents.length})</option>
@@ -348,9 +344,7 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
           value={carrierFilter}
           onChange={(e) => setCarrierFilter(e.target.value)}
           className={`px-3 py-2 rounded-xl border text-xs sm:text-sm ${
-            darkMode
-              ? 'bg-slate-950 border-slate-800 text-slate-200'
-              : 'bg-slate-50 border-slate-200 text-slate-800'
+            'bg-surface-2 border-line text-secondary'
           }`}
         >
           <option value="all">Все операторы</option>
@@ -369,10 +363,8 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
                 statusFilter === st
-                  ? 'bg-sky-500 text-slate-950 border-sky-400'
-                  : darkMode
-                  ? 'bg-slate-950 border-slate-800 text-slate-400'
-                  : 'bg-slate-100 border-slate-200 text-slate-600'
+                  ? 'bg-accent text-accent-contrast border-accent'
+                  : 'bg-surface-2 border-line text-tertiary'
               }`}
             >
               {st === 'all' ? 'Все' : st === 'active' ? 'Активные' : 'Устранённые'}
@@ -385,12 +377,12 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
       {filtered.length === 0 ? (
         <div
           className={`rounded-3xl border p-10 text-center ${
-            darkMode ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-200'
+            'surface-2 border-line'
           }`}
         >
-          <AlertOctagon className="w-12 h-12 text-slate-500 mx-auto mb-3" />
+          <AlertOctagon className="w-12 h-12 text-tertiary mx-auto mb-3" />
           <h3 className="text-lg font-bold">Сбоев по выбранным фильтрам нет</h3>
-          <p className="text-sm text-slate-400 mt-1">
+          <p className="text-sm text-tertiary mt-1">
             Если у вас наблюдаются ограничения или белые списки — добавьте первый отчёт для вашего
             региона.
           </p>
@@ -404,12 +396,8 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
                 key={inc.id}
                 className={`rounded-2xl border p-5 transition-all ${
                   inc.status === 'resolved'
-                    ? darkMode
-                      ? 'bg-slate-900/35 border-slate-800/60 opacity-75'
-                      : 'bg-slate-50 border-slate-200 opacity-80'
-                    : darkMode
-                    ? 'bg-slate-900/80 border-slate-800/90'
-                    : 'bg-white border-slate-200 shadow-sm'
+                    ? 'bg-surface/40 border-line/60 opacity-75'
+                    : 'bg-surface/80 border-line'
                 }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -421,29 +409,29 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
                         {typeMeta.label}
                       </span>
 
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-400">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-accent">
                         <MapPin className="w-3.5 h-3.5" />
                         {inc.region}
                       </span>
 
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-lg bg-slate-800 text-slate-200">
-                        <Radio className="w-3 h-3 text-cyan-400" />
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-lg bg-surface-3 text-secondary">
+                        <Radio className="w-3 h-3 text-accent" />
                         {inc.carrier}
                       </span>
 
                       {inc.status === 'resolved' && (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-success/15 text-success border border-success/30">
                           <CheckCircle2 className="w-3.5 h-3.5" /> Восстановлено
                         </span>
                       )}
                     </div>
 
                     <h3 className="text-base sm:text-lg font-bold">{inc.title}</h3>
-                    <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-3xl">
+                    <p className="text-xs sm:text-sm text-tertiary leading-relaxed max-w-3xl">
                       {inc.description}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-500">
+                    <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-tertiary">
                       <span>Автор: {inc.author_name}</span>
                       <span>•</span>
                       <span>
@@ -455,10 +443,10 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
                         })}
                       </span>
                       <span>•</span>
-                      <span className={inc.ru_sites_ok ? 'text-emerald-400' : 'text-rose-400'}>
+                      <span className={inc.ru_sites_ok ? 'text-success' : 'text-danger'}>
                         Рунет: {inc.ru_sites_ok ? 'работает' : 'лежит'}
                       </span>
-                      <span className={inc.foreign_sites_ok ? 'text-emerald-400' : 'text-rose-400'}>
+                      <span className={inc.foreign_sites_ok ? 'text-success' : 'text-danger'}>
                         Зарубеж: {inc.foreign_sites_ok ? 'работает' : 'недоступен'}
                       </span>
                     </div>
@@ -471,10 +459,8 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
                       onClick={() => handleToggleUpvote(inc)}
                       className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all active:scale-95 ${
                         inc.user_upvoted
-                          ? 'bg-sky-500/20 border-sky-400/50 text-sky-300'
-                          : darkMode
-                          ? 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
-                          : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                          ? 'bg-accent/20 border-accent/50 text-accent'
+                          : 'bg-surface-2 border-line text-secondary hover:border-line-strong'
                       }`}
                     >
                       <ThumbsUp className="w-3.5 h-3.5" />
@@ -489,14 +475,14 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleResolved(inc)}
-                          className="px-2 py-1 rounded-lg text-[11px] font-semibold text-emerald-400 hover:bg-emerald-500/10"
+                          className="px-2 py-1 rounded-lg text-[11px] font-semibold text-success hover:bg-success/10"
                         >
                           {inc.status === 'active' ? 'Решено' : 'В активные'}
                         </button>
                         <button
                           type="button"
                           onClick={() => openEdit(inc)}
-                          className="p-1.5 text-slate-400 hover:text-sky-400"
+                          className="p-1.5 text-tertiary hover:text-accent"
                           title="Редактировать"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -504,7 +490,7 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDelete(inc)}
-                          className="p-1.5 text-slate-400 hover:text-rose-400"
+                          className="p-1.5 text-tertiary hover:text-danger"
                           title="Удалить"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -524,7 +510,7 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div
             className={`w-full max-w-lg rounded-3xl border p-6 shadow-2xl my-8 ${
-              darkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200'
+              'surface border-line text-primary'
             }`}
           >
             <div className="flex items-center justify-between mb-4">
@@ -534,7 +520,7 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-white"
+                className="p-1 text-tertiary hover:text-primary"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -543,14 +529,12 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
             <form onSubmit={handleSave} className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Регион РФ</label>
+                  <label className="block text-xs text-tertiary mb-1">Регион РФ</label>
                   <select
                     value={region}
                     onChange={(e) => setRegion(e.target.value)}
                     className={`w-full px-3 py-2.5 rounded-xl border text-sm ${
-                      darkMode
-                        ? 'bg-slate-950 border-slate-800 text-white'
-                        : 'bg-slate-50 border-slate-300 text-slate-900'
+                      'bg-surface-2 border-line text-primary'
                     }`}
                   >
                     {RUSSIAN_REGIONS.map((r) => (
@@ -562,14 +546,12 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Оператор связи</label>
+                  <label className="block text-xs text-tertiary mb-1">Оператор связи</label>
                   <select
                     value={carrier}
                     onChange={(e) => setCarrier(e.target.value)}
                     className={`w-full px-3 py-2.5 rounded-xl border text-sm ${
-                      darkMode
-                        ? 'bg-slate-950 border-slate-800 text-white'
-                        : 'bg-slate-50 border-slate-300 text-slate-900'
+                      'bg-surface-2 border-line text-primary'
                     }`}
                   >
                     {RUSSIAN_CARRIERS.map((c) => (
@@ -582,16 +564,14 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Тип ограничений</label>
+                <label className="block text-xs text-tertiary mb-1">Тип ограничений</label>
                 <select
                   value={incidentType}
                   onChange={(e) =>
                     setIncidentType(e.target.value as Incident['incident_type'])
                   }
                   className={`w-full px-3 py-2.5 rounded-xl border text-sm ${
-                    darkMode
-                      ? 'bg-slate-950 border-slate-800 text-white'
-                      : 'bg-slate-50 border-slate-300 text-slate-900'
+                    'bg-surface-2 border-line text-primary'
                   }`}
                 >
                   <option value="whitelist">Включены белые списки (работает только РФ)</option>
@@ -603,7 +583,7 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Краткий заголовок *</label>
+                <label className="block text-xs text-tertiary mb-1">Краткий заголовок *</label>
                 <input
                   type="text"
                   required
@@ -611,24 +591,20 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Напр.: На МТС работают только ВК, Яндекс и Госуслуги"
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${
-                    darkMode
-                      ? 'bg-slate-950 border-slate-800 text-white'
-                      : 'bg-slate-50 border-slate-300 text-slate-900'
+                    'bg-surface-2 border-line text-primary'
                   }`}
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Подробности</label>
+                <label className="block text-xs text-tertiary mb-1">Подробности</label>
                 <textarea
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Опишите симптомы: работает ли проводной Wi-Fi, какие сайты открываются, подключается ли VPN..."
                   className={`w-full px-3.5 py-2 rounded-xl border text-sm ${
-                    darkMode
-                      ? 'bg-slate-950 border-slate-800 text-white'
-                      : 'bg-slate-50 border-slate-300 text-slate-900'
+                    'bg-surface-2 border-line text-primary'
                   }`}
                 />
               </div>
@@ -658,14 +634,14 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl text-sm text-slate-400 hover:text-slate-200"
+                  className="px-4 py-2.5 rounded-xl text-sm text-tertiary hover:text-secondary"
                 >
                   Отмена
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm"
+                  className="px-5 py-2.5 rounded-xl bg-danger hover:bg-danger text-white font-bold text-sm"
                 >
                   {saving ? 'Отправка...' : editing ? 'Сохранить' : 'Опубликовать отчёт'}
                 </button>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Shield,
   ShieldCheck,
@@ -48,7 +48,6 @@ interface VpnMonitorViewProps {
   connection: ClientConnectionInfo | null;
   connLoading: boolean;
   onRefreshConnection: () => void;
-  darkMode: boolean;
   showToast: (type: 'success' | 'error' | 'warning' | 'info', msg: string) => void;
 }
 
@@ -136,11 +135,11 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
   connection,
   connLoading,
   onRefreshConnection,
-  darkMode,
   showToast,
 }) => {
   const [checkingAll, setCheckingAll] = useState(false);
   const [checkingId, setCheckingId] = useState<number | null>(null);
+  const autoCheckedRef = useRef(false);
   const [syncingId, setSyncingId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
   const [protoFilter, setProtoFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
@@ -300,21 +299,38 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
     }
   };
 
-  const handleCheckAll = async () => {
+  const handleCheckAll = async (opts?: { silent?: boolean }) => {
     setCheckingAll(true);
     try {
       const res = await apiFetch<{ profiles: VpnProfile[] }>('/api/vpn-profiles/check-all', {
         method: 'POST',
       });
       setProfiles(res.profiles);
-      const online = res.profiles.filter((p) => p.status === 'online').length;
-      showToast('success', `Проверено узлов: ${res.profiles.length} (онлайн: ${online})`);
+      if (!opts?.silent) {
+        const online = res.profiles.filter((p) => p.status === 'online').length;
+        showToast('success', `Проверено узлов: ${res.profiles.length} (онлайн: ${online})`);
+      }
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Ошибка массовой проверки');
+      if (!opts?.silent) {
+        showToast('error', err instanceof Error ? err.message : 'Ошибка массовой проверки');
+      }
     } finally {
       setCheckingAll(false);
     }
   };
+
+  const handleCheckAllRef = useRef(handleCheckAll);
+  handleCheckAllRef.current = handleCheckAll;
+
+  // Автопроверка при первом открытии вкладки: сервер параллельно пингует узлы
+  // (mapLimit=6) и сам выбирает основной рабочий конфиг.
+  useEffect(() => {
+    if (autoCheckedRef.current) return;
+    if (profiles.length === 0) return;
+    autoCheckedRef.current = true;
+    void handleCheckAllRef.current({ silent: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profiles.length]);
 
   const handleSetPrimary = async (p: VpnProfile) => {
     const backup = profiles;
@@ -546,9 +562,9 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
     };
   }, [profiles]);
 
-  const card = darkMode ? 'bg-slate-900/65 border-slate-800' : 'bg-white border-slate-200 shadow-sm';
+  const card = 'surface border-line shadow-card';
   const inputCls = `w-full px-3.5 py-2.5 rounded-xl border text-sm ${
-    darkMode ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
+    'surface-2 border-line text-primary'
   }`;
 
   return (
@@ -557,32 +573,23 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black tracking-tight">VPN-клиент и мониторинг</h1>
-          <p className="text-sm text-slate-400 mt-0.5">
+          <p className="text-sm text-tertiary mt-0.5">
             Подписки, импорт ссылок, пинг узлов и перенос профиля на телефон по QR
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {profiles.length > 0 && (
-            <button
-              type="button"
-              disabled={checkingAll}
-              onClick={handleCheckAll}
-              className={`px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center gap-1.5 ${
-                darkMode
-                  ? 'bg-slate-900 border-slate-800 text-slate-200 hover:bg-slate-800'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <RefreshCw className={`w-4 h-4 ${checkingAll ? 'animate-spin' : ''}`} />
-              Пинг всех
-            </button>
+          {checkingAll && (
+            <span className="flex items-center gap-1.5 text-xs text-tertiary px-2">
+              <RefreshCw className="w-4 h-4 animate-spin text-accent" />
+              Проверяю узлы...
+            </span>
           )}
 
           <button
             type="button"
             onClick={openSubModal}
-            className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-emerald-500/20"
+            className="px-4 py-2.5 rounded-xl bg-success hover:bg-success text-accent-contrast font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-success/20"
           >
             <Link2 className="w-4 h-4" />
             Добавить подписку
@@ -591,7 +598,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
           <button
             type="button"
             onClick={openCreate}
-            className="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-sky-500/20"
+            className="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent text-accent-contrast font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-accent/20"
           >
             <Plus className="w-4 h-4" />
             Узел вручную
@@ -603,12 +610,8 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
       <div
         className={`rounded-3xl border p-5 sm:p-6 ${
           connection?.vpn_detected
-            ? darkMode
-              ? 'bg-gradient-to-r from-amber-950/60 via-slate-900 to-slate-900 border-amber-500/40'
-              : 'bg-amber-50 border-amber-300'
-            : darkMode
-            ? 'bg-slate-900/70 border-slate-800'
-            : 'bg-white border-slate-200 shadow-sm'
+            ? 'bg-gradient-to-r from-warning/60 via-surface to-surface border-warning/40'
+            : 'bg-surface/70 border-line'
         }`}
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -616,8 +619,8 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
             <div
               className={`p-3 rounded-2xl border shrink-0 ${
                 connection?.vpn_detected
-                  ? 'bg-amber-500/15 border-amber-500/35 text-amber-400'
-                  : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
+                  ? 'bg-warning/15 border-warning/35 text-warning'
+                  : 'bg-success/15 border-success/35 text-success'
               }`}
             >
               {connection?.vpn_detected ? (
@@ -629,14 +632,14 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
 
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-sky-400">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-accent">
                   Текущее соединение устройства
                 </span>
                 <span
                   className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                     connection?.vpn_detected
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'bg-emerald-500 text-slate-950'
+                      ? 'bg-warning text-accent-contrast'
+                      : 'bg-success text-accent-contrast'
                   }`}
                 >
                   {connection?.vpn_detected ? 'VPN АКТИВЕН' : 'ПРЯМОЕ ПОДКЛЮЧЕНИЕ'}
@@ -651,7 +654,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                   : 'Определение сетевого маршрута...'}
               </h2>
 
-              <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-400 mt-1.5 font-mono">
+              <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-tertiary mt-1.5 font-mono">
                 <span>IP: {connection?.ip || '...'}</span>
                 {connection?.asn && <span>ASN: {connection.asn}</span>}
                 <span>
@@ -664,7 +667,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
               </div>
 
               {connection?.vpn_reasons && connection.vpn_reasons.length > 0 && (
-                <div className="mt-2.5 text-xs text-amber-400 space-y-0.5">
+                <div className="mt-2.5 text-xs text-warning space-y-0.5">
                   {connection.vpn_reasons.map((r, i) => (
                     <div key={i}>• {r}</div>
                   ))}
@@ -678,9 +681,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
             disabled={connLoading}
             onClick={onRefreshConnection}
             className={`px-4 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 self-start md:self-center shrink-0 ${
-              darkMode
-                ? 'bg-slate-950 border-slate-800 hover:bg-slate-800 text-slate-200'
-                : 'bg-white border-slate-300 hover:bg-slate-50 text-slate-800'
+              'bg-surface-2 border-line hover:bg-surface-3 text-secondary'
             }`}
           >
             <RefreshCw className={`w-4 h-4 ${connLoading ? 'animate-spin' : ''}`} />
@@ -693,13 +694,13 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
       {profiles.length > 0 && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {[
-            { label: 'Всего серверов', value: stats.total, icon: Server, tone: 'text-sky-400' },
-            { label: 'Онлайн', value: stats.online, icon: CheckCircle2, tone: 'text-emerald-400' },
-            { label: 'Замедлены', value: stats.degraded, icon: Clock, tone: 'text-amber-400' },
-            { label: 'Заблокированы', value: stats.blocked, icon: XCircle, tone: 'text-rose-400' },
+            { label: 'Всего серверов', value: stats.total, icon: Server, tone: 'text-accent' },
+            { label: 'Онлайн', value: stats.online, icon: CheckCircle2, tone: 'text-success' },
+            { label: 'Замедлены', value: stats.degraded, icon: Clock, tone: 'text-warning' },
+            { label: 'Заблокированы', value: stats.blocked, icon: XCircle, tone: 'text-danger' },
           ].map((s) => (
             <div key={s.label} className={`rounded-2xl border p-4 ${card}`}>
-              <div className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-slate-400 font-bold">
+              <div className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-tertiary font-bold">
                 <s.icon className={`w-3.5 h-3.5 ${s.tone}`} />
                 {s.label}
               </div>
@@ -713,8 +714,8 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
       {subscriptions.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-              <Link2 className="w-4 h-4 text-emerald-400" />
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-tertiary flex items-center gap-2">
+              <Link2 className="w-4 h-4 text-success" />
               Подписки ({subscriptions.length})
             </h2>
           </div>
@@ -730,21 +731,21 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                 <div
                   key={s.id}
                   className={`rounded-2xl border p-4 ${card} ${
-                    s.last_sync_status === 'error' ? 'border-rose-500/40' : ''
+                    s.last_sync_status === 'error' ? 'border-danger/40' : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-bold text-sm truncate">{s.name}</h3>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-success/15 text-success border border-success/30">
                           {s.node_count} узлов
                         </span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-500/15 text-slate-300 border border-slate-500/30 uppercase">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-surface-3/60 text-secondary border border-line uppercase">
                           {s.format}
                         </span>
                         {expired && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-danger/15 text-danger border border-danger/30">
                             истекла
                           </span>
                         )}
@@ -752,11 +753,11 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                       <button
                         type="button"
                         onClick={() => copy(s.url, `sub-${s.id}`)}
-                        className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-sky-400 font-mono truncate max-w-full"
+                        className="mt-1.5 flex items-center gap-1.5 text-[11px] text-tertiary hover:text-accent font-mono truncate max-w-full"
                         title="Скопировать ссылку подписки"
                       >
                         {copiedKey === `sub-${s.id}` ? (
-                          <Check className="w-3 h-3 text-emerald-400" />
+                          <Check className="w-3 h-3 text-success" />
                         ) : (
                           <Copy className="w-3 h-3" />
                         )}
@@ -769,7 +770,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                         type="button"
                         disabled={syncingId === s.id}
                         onClick={() => handleSyncSubscription(s)}
-                        className="p-2 rounded-lg text-slate-400 hover:text-emerald-400 transition-colors"
+                        className="p-2 rounded-lg text-tertiary hover:text-success transition-colors"
                         title="Обновить подписку"
                       >
                         <RefreshCw
@@ -779,7 +780,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDeleteSubscription(s)}
-                        className="p-2 rounded-lg text-slate-400 hover:text-rose-400 transition-colors"
+                        className="p-2 rounded-lg text-tertiary hover:text-danger transition-colors"
                         title="Удалить подписку"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -790,20 +791,20 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                   {/* Traffic bar */}
                   {s.traffic_total_bytes > 0 && (
                     <div className="mt-3">
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                      <div className="flex items-center justify-between text-[11px] text-tertiary mb-1">
                         <span>Трафик</span>
                         <span className="font-mono">
                           {formatBytes(s.traffic_used_bytes)} / {formatBytes(s.traffic_total_bytes)}
                         </span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                      <div className="h-1.5 rounded-full bg-surface-3 overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
                             usedPct > 85
-                              ? 'bg-rose-500'
+                              ? 'bg-danger'
                               : usedPct > 60
-                              ? 'bg-amber-400'
-                              : 'bg-emerald-500'
+                              ? 'bg-warning'
+                              : 'bg-success'
                           }`}
                           style={{ width: `${usedPct}%` }}
                         />
@@ -811,7 +812,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-[11px] text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-[11px] text-tertiary">
                     <span>
                       Обновлено:{' '}
                       {s.last_synced_at
@@ -824,13 +825,13 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1">
-                      <Radio className="w-3 h-3 text-emerald-400" />
+                      <Radio className="w-3 h-3 text-success" />
                       Авто: {s.auto_update ? `каждые ${s.update_interval_hours} ч` : 'выкл'}
                     </span>
                   </div>
 
                   {s.last_sync_status === 'error' && s.last_sync_message && (
-                    <div className="mt-2 flex items-start gap-1.5 text-[11px] text-rose-400">
+                    <div className="mt-2 flex items-start gap-1.5 text-[11px] text-danger">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>{s.last_sync_message}</span>
                     </div>
@@ -846,7 +847,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
       {profiles.length > 0 && (
         <div className={`rounded-2xl border p-3 flex flex-col sm:flex-row gap-2 ${card}`}>
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-tertiary absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
@@ -859,9 +860,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
             value={protoFilter}
             onChange={(e) => setProtoFilter(e.target.value as typeof protoFilter)}
             className={`px-3 py-2.5 rounded-xl border text-xs font-semibold sm:w-56 ${
-              darkMode
-                ? 'bg-slate-950 border-slate-800 text-slate-200'
-                : 'bg-slate-50 border-slate-200 text-slate-800'
+              'bg-surface-2 border-line text-secondary'
             }`}
           >
             <option value="all">Любая устойчивость к ТСПУ</option>
@@ -875,11 +874,11 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
       {/* Node list grouped */}
       {profiles.length === 0 ? (
         <div className={`rounded-3xl border p-10 text-center ${card}`}>
-          <div className="w-14 h-14 rounded-2xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center mx-auto mb-4">
-            <Shield className="w-7 h-7 text-sky-400" />
+          <div className="w-14 h-14 rounded-2xl bg-accent/10 border border-accent/25 flex items-center justify-center mx-auto mb-4">
+            <Shield className="w-7 h-7 text-accent" />
           </div>
           <h3 className="text-lg font-bold">Серверов пока нет</h3>
-          <p className="text-sm text-slate-400 mt-1 max-w-md mx-auto">
+          <p className="text-sm text-tertiary mt-1 max-w-md mx-auto">
             Вставьте ссылку подписки от вашего провайдера (Happ, Hiddify, v2rayN, Streisand) —
             мы сами распознаем все узлы, проставим флаги стран и проверим их доступность по TCP.
           </p>
@@ -887,7 +886,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
             <button
               type="button"
               onClick={openSubModal}
-              className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm inline-flex items-center gap-2"
+              className="px-5 py-2.5 rounded-xl bg-success hover:bg-success text-accent-contrast font-bold text-sm inline-flex items-center gap-2"
             >
               <Link2 className="w-4 h-4" />
               Добавить подписку
@@ -895,7 +894,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
             <button
               type="button"
               onClick={openCreate}
-              className="px-5 py-2.5 rounded-xl border border-slate-700 text-slate-200 font-bold text-sm inline-flex items-center gap-2"
+              className="px-5 py-2.5 rounded-xl border border-line-strong text-secondary font-bold text-sm inline-flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />
               Ввести узел вручную
@@ -913,25 +912,25 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                   onClick={() =>
                     setCollapsed((prev) => ({ ...prev, [groupName]: !prev[groupName] }))
                   }
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-800/20 transition-colors"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-surface-3/20 transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {isCollapsed ? (
-                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                      <ChevronRight className="w-4 h-4 text-tertiary shrink-0" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                      <ChevronDown className="w-4 h-4 text-tertiary shrink-0" />
                     )}
                     <span className="font-bold text-sm truncate">{groupName}</span>
-                    <span className="text-[11px] text-slate-400 shrink-0">
+                    <span className="text-[11px] text-tertiary shrink-0">
                       {nodes.length} узл{nodes.length === 1 ? 'ел' : nodes.length < 5 ? 'а' : 'ов'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-[11px] shrink-0">
-                    <span className="text-emerald-400 font-bold">
+                    <span className="text-success font-bold">
                       {nodes.filter((n) => n.status === 'online').length} online
                     </span>
                     {nodes.filter((n) => n.status === 'blocked').length > 0 && (
-                      <span className="text-rose-400 font-bold">
+                      <span className="text-danger font-bold">
                         {nodes.filter((n) => n.status === 'blocked').length} block
                       </span>
                     )}
@@ -939,7 +938,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                 </button>
 
                 {!isCollapsed && (
-                  <div className="border-t border-slate-800/60 divide-y divide-slate-800/50">
+                  <div className="border-t border-line/60 divide-y divide-line/50">
                     {nodes.map((p) => {
                       const isOnline = p.status === 'online';
                       const isDegraded = p.status === 'degraded';
@@ -947,7 +946,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                         <div
                           key={p.id}
                           className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 ${
-                            p.is_primary ? 'bg-sky-500/5' : ''
+                            p.is_primary ? 'bg-accent/5' : ''
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -958,22 +957,22 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-semibold text-sm truncate">{stripLeadingFlag(p.name)}</span>
                                 {Boolean(p.is_primary) && (
-                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 inline-flex items-center gap-0.5">
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-accent/20 text-accent border border-accent/30 inline-flex items-center gap-0.5">
                                     <Star className="w-2.5 h-2.5 fill-current" /> основной
                                   </span>
                                 )}
                                 {Boolean(p.whitelist_bypass) && (
-                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-success/20 text-success border border-success/30">
                                     RU-каскад
                                   </span>
                                 )}
                               </div>
-                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-400 mt-0.5">
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-tertiary mt-0.5">
                                 <span className="font-mono">
                                   {p.host}:{p.port}
                                 </span>
                                 <span>{p.location}</span>
-                                <span className="text-slate-500">{p.protocol}</span>
+                                <span className="text-tertiary">{p.protocol}</span>
                               </div>
                             </div>
                           </div>
@@ -982,10 +981,10 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                             <span
                               className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg ${
                                 isOnline
-                                  ? 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/25'
+                                  ? 'text-success bg-success/10 border border-success/25'
                                   : isDegraded
-                                  ? 'text-amber-400 bg-amber-500/10 border border-amber-500/25'
-                                  : 'text-rose-400 bg-rose-500/10 border border-rose-500/25'
+                                  ? 'text-warning bg-warning/10 border border-warning/25'
+                                  : 'text-danger bg-danger/10 border border-danger/25'
                               }`}
                             >
                               {isOnline ? (
@@ -1003,7 +1002,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                                 type="button"
                                 disabled={checkingId === p.id}
                                 onClick={() => handleCheckOne(p)}
-                                className="p-2 rounded-lg text-slate-400 hover:text-sky-400 transition-colors"
+                                className="p-2 rounded-lg text-tertiary hover:text-accent transition-colors"
                                 title="TCP-пинг"
                               >
                                 {checkingId === p.id ? (
@@ -1015,7 +1014,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleOpenQr(p)}
-                                className="p-2 rounded-lg text-slate-400 hover:text-violet-400 transition-colors"
+                                className="p-2 rounded-lg text-tertiary hover:text-accent-2 transition-colors"
                                 title="QR-код для телефона"
                               >
                                 <QrCode className="w-4 h-4" />
@@ -1024,7 +1023,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleSetPrimary(p)}
-                                  className="p-2 rounded-lg text-slate-400 hover:text-amber-400 transition-colors"
+                                  className="p-2 rounded-lg text-tertiary hover:text-warning transition-colors"
                                   title="Сделать основным"
                                 >
                                   <Star className="w-4 h-4" />
@@ -1033,7 +1032,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => openEdit(p)}
-                                className="p-2 rounded-lg text-slate-400 hover:text-sky-400 transition-colors"
+                                className="p-2 rounded-lg text-tertiary hover:text-accent transition-colors"
                                 title="Редактировать"
                               >
                                 <Pencil className="w-4 h-4" />
@@ -1041,7 +1040,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleDelete(p)}
-                                className="p-2 rounded-lg text-slate-400 hover:text-rose-400 transition-colors"
+                                className="p-2 rounded-lg text-tertiary hover:text-danger transition-colors"
                                 title="Удалить"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -1064,35 +1063,35 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div
             className={`w-full max-w-xl rounded-3xl border p-6 shadow-2xl my-8 ${
-              darkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200'
+              'surface border-line text-primary'
             }`}
           >
             <div className="flex items-center justify-between mb-1">
               <h3 className="text-lg font-bold flex items-center gap-2">
-                <Link2 className="w-5 h-5 text-emerald-400" />
+                <Link2 className="w-5 h-5 text-success" />
                 Добавить VPN в клиент
               </h3>
               <button
                 type="button"
                 onClick={() => setSubModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-white"
+                className="p-1 text-tertiary hover:text-primary"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-slate-400 mb-4">
+            <p className="text-xs text-tertiary mb-4">
               Подписка (subscription URL) или прямая ссылка на сервер. Форматы: VLESS/Reality,
               VMess, Trojan, Shadowsocks, Hysteria2, TUIC, WireGuard, Clash YAML и base64-подписки.
             </p>
 
-            <div className="flex gap-1 p-1 rounded-xl bg-slate-950/60 border border-slate-800 mb-4">
+            <div className="flex gap-1 p-1 rounded-xl bg-surface-2/60 border border-line mb-4">
               <button
                 type="button"
                 onClick={() => setSubTab('url')}
                 className={`flex-1 px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
                   subTab === 'url'
-                    ? 'bg-emerald-500 text-slate-950'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-success text-accent-contrast'
+                    : 'text-tertiary hover:text-secondary'
                 }`}
               >
                 <Download className="w-3.5 h-3.5" />
@@ -1103,8 +1102,8 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                 onClick={() => setSubTab('links')}
                 className={`flex-1 px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
                   subTab === 'links'
-                    ? 'bg-sky-500 text-slate-950'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-accent text-accent-contrast'
+                    : 'text-tertiary hover:text-secondary'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
@@ -1115,7 +1114,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
             {subTab === 'url' ? (
               <form onSubmit={handleAddSubscription} className="space-y-4">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">
+                  <label className="block text-xs text-tertiary mb-1">
                     Ссылка подписки (subscription URL) *
                   </label>
                   <input
@@ -1126,7 +1125,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                     placeholder="https://panel.example.com/api/v1/client/subscribe?token=..."
                     className={`${inputCls} font-mono text-xs`}
                   />
-                  <p className="text-[11px] text-slate-500 mt-1.5 flex items-start gap-1">
+                  <p className="text-[11px] text-tertiary mt-1.5 flex items-start gap-1">
                     <Link className="w-3 h-3 mt-0.5 shrink-0" />
                     Ссылку выдают панели Happ / Remnawave / Marzban / 3x-ui / Outline
                   </p>
@@ -1140,7 +1139,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                       setSubName('Демо-подписка (8 узлов)');
                       showToast('info', 'Подставлена демо-подписка — нажмите «Загрузить подписку»');
                     }}
-                    className="mt-2 text-[11px] font-bold text-emerald-400 hover:text-emerald-300 underline underline-offset-2"
+                    className="mt-2 text-[11px] font-bold text-success hover:text-success underline underline-offset-2"
                   >
                     Нет своей подписки? Попробовать демо-подписку из 8 узлов →
                   </button>
@@ -1148,7 +1147,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
 
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">
+                    <label className="block text-xs text-tertiary mb-1">
                       Название (необязательно)
                     </label>
                     <input
@@ -1160,7 +1159,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">
+                    <label className="block text-xs text-tertiary mb-1">
                       Автообновление, часов
                     </label>
                     <input
@@ -1179,7 +1178,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                     type="checkbox"
                     checked={subAutoUpdate}
                     onChange={(e) => setSubAutoUpdate(e.target.checked)}
-                    className="rounded border-slate-700 text-emerald-500 focus:ring-emerald-500"
+                    className="rounded border-line-strong text-success focus:ring-success"
                   />
                   <span>Автоматически подтягивать изменения серверов</span>
                 </label>
@@ -1188,14 +1187,14 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setSubModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl text-sm text-slate-400 hover:text-slate-200"
+                    className="px-4 py-2.5 rounded-xl text-sm text-tertiary hover:text-secondary"
                   >
                     Отмена
                   </button>
                   <button
                     type="submit"
                     disabled={subSaving}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm inline-flex items-center gap-2"
+                    className="px-5 py-2.5 rounded-xl bg-success hover:bg-success text-accent-contrast font-bold text-sm inline-flex items-center gap-2"
                   >
                     {subSaving ? (
                       <>
@@ -1214,7 +1213,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
             ) : (
               <form onSubmit={handleImportLinks} className="space-y-4">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">
+                  <label className="block text-xs text-tertiary mb-1">
                     Ссылки или base64-подписка *
                   </label>
                   <textarea
@@ -1228,16 +1227,16 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                 </div>
 
                 {preview.length > 0 && (
-                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
-                    <div className="text-xs font-bold text-emerald-400 mb-1.5">
+                  <div className="rounded-xl border border-success/30 bg-success/5 p-3">
+                    <div className="text-xs font-bold text-success mb-1.5">
                       Распознано серверов: {preview.length}
                     </div>
                     <div className="space-y-1 max-h-40 overflow-y-auto">
                       {preview.map((n, i) => (
-                        <div key={i} className="text-[11px] text-slate-300 font-mono flex gap-2">
+                        <div key={i} className="text-[11px] text-secondary font-mono flex gap-2">
                           <span>{COUNTRY_FLAG(n.country_code)}</span>
                           <span className="truncate">{n.name}</span>
-                          <span className="text-slate-500 ml-auto shrink-0">
+                          <span className="text-tertiary ml-auto shrink-0">
                             {n.host}:{n.port}
                           </span>
                         </div>
@@ -1250,14 +1249,14 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setSubModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl text-sm text-slate-400 hover:text-slate-200"
+                    className="px-4 py-2.5 rounded-xl text-sm text-tertiary hover:text-secondary"
                   >
                     Отмена
                   </button>
                   <button
                     type="submit"
                     disabled={importingLinks}
-                    className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm inline-flex items-center gap-2"
+                    className="px-5 py-2.5 rounded-xl bg-accent hover:bg-accent text-accent-contrast font-bold text-sm inline-flex items-center gap-2"
                   >
                     {importingLinks ? (
                       <>
@@ -1283,7 +1282,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div
             className={`w-full max-w-sm rounded-3xl border p-6 shadow-2xl ${
-              darkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200'
+              'surface border-line text-primary'
             }`}
           >
             <div className="flex items-center justify-between mb-3">
@@ -1291,7 +1290,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
               <button
                 type="button"
                 onClick={() => setQrNode(null)}
-                className="p-1 text-slate-400 hover:text-white"
+                className="p-1 text-tertiary hover:text-primary"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1300,26 +1299,26 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
             <div className="rounded-2xl bg-white p-4 flex items-center justify-center">
               {qrLoading ? (
                 <div className="w-[220px] h-[220px] flex items-center justify-center">
-                  <Loader2 className="w-7 h-7 animate-spin text-slate-500" />
+                  <Loader2 className="w-7 h-7 animate-spin text-tertiary" />
                 </div>
               ) : (
                 <QRCodeCanvas value={qrValue || `vpn://${qrNode.host}:${qrNode.port}`} size={220} />
               )}
             </div>
 
-            <p className="text-xs text-slate-400 mt-3 text-center">
+            <p className="text-xs text-tertiary mt-3 text-center">
               Отсканируйте камерой в приложении Happ, v2rayNG, Streisand или Hiddify — профиль
               «{qrNode.name}» добавится автоматически.
             </p>
 
-            <div className="mt-3 rounded-xl bg-slate-950/60 border border-slate-800 p-2.5">
-              <div className="text-[10px] text-slate-500 mb-1 font-mono">
+            <div className="mt-3 rounded-xl bg-surface-2/60 border border-line p-2.5">
+              <div className="text-[10px] text-tertiary mb-1 font-mono">
                 {qrNode.host}:{qrNode.port} • {qrNode.protocol}
               </div>
               <button
                 type="button"
                 onClick={() => copy(qrValue || `vpn://${qrNode.host}:${qrNode.port}`, 'qr-link')}
-                className="w-full text-[11px] text-sky-400 hover:text-sky-300 flex items-center justify-center gap-1.5 font-bold"
+                className="w-full text-[11px] text-accent hover:text-accent flex items-center justify-center gap-1.5 font-bold"
               >
                 {copiedKey === 'qr-link' ? (
                   <Check className="w-3.5 h-3.5" />
@@ -1338,7 +1337,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div
             className={`w-full max-w-lg rounded-3xl border p-6 shadow-2xl my-8 ${
-              darkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200'
+              'surface border-line text-primary'
             }`}
           >
             <div className="flex items-center justify-between mb-4">
@@ -1348,7 +1347,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-white"
+                className="p-1 text-tertiary hover:text-primary"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1357,7 +1356,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
             <form onSubmit={handleSave} className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Название узла *</label>
+                  <label className="block text-xs text-tertiary mb-1">Название узла *</label>
                   <input
                     type="text"
                     required
@@ -1368,7 +1367,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Протокол</label>
+                  <label className="block text-xs text-tertiary mb-1">Протокол</label>
                   <select
                     value={protocol}
                     onChange={(e) => handleProtocolChange(e.target.value)}
@@ -1385,7 +1384,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
-                  <label className="block text-xs text-slate-400 mb-1">IP или домен *</label>
+                  <label className="block text-xs text-tertiary mb-1">IP или домен *</label>
                   <input
                     type="text"
                     required
@@ -1396,7 +1395,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Порт</label>
+                  <label className="block text-xs text-tertiary mb-1">Порт</label>
                   <input
                     type="number"
                     required
@@ -1411,7 +1410,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
-                  <label className="block text-xs text-slate-400 mb-1">Локация</label>
+                  <label className="block text-xs text-tertiary mb-1">Локация</label>
                   <input
                     type="text"
                     value={location}
@@ -1421,7 +1420,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Страна</label>
+                  <label className="block text-xs text-tertiary mb-1">Страна</label>
                   <input
                     type="text"
                     maxLength={2}
@@ -1435,7 +1434,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
 
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Провайдер</label>
+                  <label className="block text-xs text-tertiary mb-1">Провайдер</label>
                   <input
                     type="text"
                     value={provider}
@@ -1445,7 +1444,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Устойчивость к ТСПУ</label>
+                  <label className="block text-xs text-tertiary mb-1">Устойчивость к ТСПУ</label>
                   <select
                     value={dpiResistance}
                     onChange={(e) =>
@@ -1466,7 +1465,7 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                     type="checkbox"
                     checked={whitelistBypass}
                     onChange={(e) => setWhitelistBypass(e.target.checked)}
-                    className="rounded border-slate-700 text-emerald-500 focus:ring-emerald-500"
+                    className="rounded border-line-strong text-success focus:ring-success"
                   />
                   <span>
                     <strong>RU-каскад (анти-белый список)</strong> — входная нода внутри РФ
@@ -1478,14 +1477,14 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                     type="checkbox"
                     checked={isPrimary}
                     onChange={(e) => setIsPrimary(e.target.checked)}
-                    className="rounded border-slate-700 text-sky-500 focus:ring-sky-500"
+                    className="rounded border-line-strong text-accent focus:ring-accent"
                   />
                   <span>Сделать основным узлом</span>
                 </label>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Заметки</label>
+                <label className="block text-xs text-tertiary mb-1">Заметки</label>
                 <textarea
                   rows={2}
                   value={notes}
@@ -1499,14 +1498,14 @@ export const VpnMonitorView: React.FC<VpnMonitorViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl text-sm text-slate-400 hover:text-slate-200"
+                  className="px-4 py-2.5 rounded-xl text-sm text-tertiary hover:text-secondary"
                 >
                   Отмена
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm"
+                  className="px-5 py-2.5 rounded-xl bg-accent hover:bg-accent text-accent-contrast font-bold text-sm"
                 >
                   {saving ? 'Проверка и сохранение...' : editing ? 'Сохранить' : 'Добавить узел'}
                 </button>

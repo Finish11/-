@@ -13,8 +13,8 @@ import {
   verifyPassword,
   type AuthedRequest,
 } from './auth.ts';
-import { inspectClientConnection, probeVpnEndpoint, tcpSiteProbe } from './networkProbe.ts';
-import { registerVpnRoutes } from './vpnRoutes.ts';
+import { inspectClientConnection, mapLimit, probeVpnEndpoint, tcpSiteProbe } from './networkProbe.ts';
+import { registerVpnRoutes, autoSelectPrimary } from './vpnRoutes.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const isProd = process.env.NODE_ENV === 'production';
@@ -331,6 +331,47 @@ async function startServer() {
     } catch {
       res.json({ ok: false, latency_ms: null, reason: 'probe_failed' });
     }
+  });
+
+  // ============ СПИДТЕСТ-РЕЛЕЙ (локальный замер, если Cloudflare недоступен) ============
+  const SPEED_CHUNK = 4 * 1024 * 1024;
+  const speedBuffer = Buffer.alloc(SPEED_CHUNK);
+  for (let i = 0; i < speedBuffer.length; i += 4096) {
+    speedBuffer.fill((i * 2654435761) % 251, i, Math.min(i + 4096, speedBuffer.length));
+  }
+
+  app.get('/api/speedtest/ping', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.json({ ok: true, t: Date.now() });
+  });
+
+  app.get('/api/speedtest/download', (req, res) => {
+    const bytes = Math.min(Math.max(Number(req.query.bytes) || SPEED_CHUNK, 64 * 1024), 16 * 1024 * 1024);
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Length', String(bytes));
+    const chunk = speedBuffer.subarray(0, Math.min(bytes, speedBuffer.length));
+    let remaining = bytes;
+    res.on('close', () => { /* клиент отменил — это нормально */ });
+    const write = () => {
+      while (remaining > 0) {
+        const piece = remaining >= chunk.length ? chunk : speedBuffer.subarray(0, remaining);
+        remaining -= piece.length;
+        if (!res.write(piece)) {
+          res.once('drain', write);
+          return;
+        }
+      }
+      res.end();
+    };
+    write();
+  });
+
+  app.post('/api/speedtest/upload', express.raw({ type: () => true, limit: '32mb' }), (req, res) => {
+    const size = Buffer.isBuffer(req.body) ? req.body.length : Number(req.headers['content-length'] || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, received: size });
   });
 
   /**
@@ -794,6 +835,7 @@ async function startServer() {
     db.prepare(
       `UPDATE vpn_profiles SET status = ?, latency_ms = ?, uptime_pct = ?, last_checked_at = ? WHERE id = ?`
     ).run(probe.status, probe.latency_ms, nextUptime, now, id);
+    autoSelectPrimary(db, userId);
 
     const updated = db.prepare(`SELECT * FROM vpn_profiles WHERE id = ?`).get(id) as Record<string, unknown>;
     res.json({
@@ -812,14 +854,33 @@ async function startServer() {
       .all(userId) as Array<Record<string, unknown>>;
 
     const now = new Date().toISOString();
-    await Promise.all(
-      rows.map(async (r) => {
-        const probe = await probeVpnEndpoint(String(r.host), Number(r.port || 443));
-        db.prepare(
-          `UPDATE vpn_profiles SET status = ?, latency_ms = ?, last_checked_at = ? WHERE id = ?`
-        ).run(probe.status, probe.latency_ms, now, r.id);
-      })
-    );
+    // Ограничиваем параллелизм, чтобы не упираться в сеть и не вешать event loop
+    await mapLimit(rows, 6, async (r) => {
+      const probe = await probeVpnEndpoint(String(r.host), Number(r.port || 443));
+      db.prepare(
+        `UPDATE vpn_profiles SET status = ?, latency_ms = ?, last_checked_at = ? WHERE id = ?`
+      ).run(probe.status, probe.latency_ms, now, r.id);
+    });
+
+    // Авто-выбор рабочего конфига: если среди узлов есть онлайн с минимальной задержкой,
+    // делаем его основным, когда текущий основной недоступен или не задан.
+    const refreshed = db
+      .prepare(`SELECT * FROM vpn_profiles WHERE user_id = ? ORDER BY id ASC`)
+      .all(userId) as Array<Record<string, unknown>>;
+    const online = refreshed.filter((r) => r.status === 'online' && r.latency_ms != null);
+    const currentPrimary = refreshed.find((r) => Number(r.is_primary) === 1);
+    const primaryUsable =
+      currentPrimary && currentPrimary.status === 'online' && currentPrimary.latency_ms != null;
+    if (!primaryUsable && online.length > 0) {
+      const best = [...online].sort(
+        (a, b) => Number(a.latency_ms) - Number(b.latency_ms)
+      )[0];
+      const tx = db.transaction(() => {
+        db.prepare(`UPDATE vpn_profiles SET is_primary = 0 WHERE user_id = ?`).run(userId);
+        db.prepare(`UPDATE vpn_profiles SET is_primary = 1 WHERE id = ?`).run(best.id);
+      });
+      tx();
+    }
 
     const updatedRows = db
       .prepare(`SELECT * FROM vpn_profiles WHERE user_id = ? ORDER BY is_primary DESC, id ASC`)
